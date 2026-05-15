@@ -1,4 +1,4 @@
 {
   "svelte.enable-ts-plugin": true,
-  "html.customData": ["./node_modules/vidstack/vscode.html-data.json"]
+  "html.customData": ["./player/node_modules/vidstack/vscode.html-data.json"]
 }
