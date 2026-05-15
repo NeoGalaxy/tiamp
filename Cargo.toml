@@ -1,0 +1,3 @@
+[workspace]
+resolver = "3"
+members = ["controller/src-tauri", "player/src-tauri"]
