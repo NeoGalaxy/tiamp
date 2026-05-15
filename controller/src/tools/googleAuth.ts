@@ -1,44 +1,36 @@
-import { signIn, signOut, refreshToken } from '@choochmeque/tauri-plugin-google-auth-api';
+import { signIn, signOut, refreshToken, type TokenResponse } from '@choochmeque/tauri-plugin-google-auth-api';
+import { err, ok, type Res } from './types';
 
 // Sign in with Google
-export async function authenticateUser() {
+export async function authenticateUser(): Promise<Res<TokenResponse>> {
     try {
-        console.log('Authentificating...');
         const response = await signIn({
             clientId: import.meta.env.VITE_CLIENT_ID, // Client id is a public information
             clientSecret: import.meta.env.VITE_CLIENT_SECRET, // Required for desktop platforms
-            scopes: ['openid'],
+            scopes: ['https://www.googleapis.com/auth/youtube.readonly'],
             // hostedDomain: 'example.com', // Optional: restrict to specific domain
             // loginHint: 'user@example.com', // Optional: pre-fill email
             // redirectUri: 'http://localhost:8080', // Optional: specify custom redirect URI
             // successHtmlResponse: '<h1>Success!</h1>' // Optional: custom success message (desktop)
         })
-        console.log('Done.');
 
-        console.log('ID Token:', response.idToken);
-        console.log('Access Token:', response.accessToken);
-        console.log('Refresh Token:', response.refreshToken);
-        if (response.expiresAt !== undefined) {
-            console.log('Expires at:', new Date(response.expiresAt * 1000));
-        }
-
-        logout(response.accessToken);
+        return ok(response);
     } catch (error) {
-        console.log('Failed.');
-        console.error('Authentication failed:', error);
+        return err(error);
     }
 }
 
 // Sign out
-export async function logout(accessToken?: string) {
+export async function logout(accessToken?: string): Promise<Res<undefined>> {
     try {
         // With token revocation (recommended)
         await signOut({ accessToken });
         // Or local sign-out only
         // await signOut();
         console.log('Successfully signed out');
+        return ok();
     } catch (error) {
-        console.error('Sign out failed:', error);
+        return err(error);
     }
 }
 
