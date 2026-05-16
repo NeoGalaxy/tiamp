@@ -3,7 +3,8 @@ name = "tiampc"
 version = "0.1.0"
 description = "A Tauri App"
 authors = ["you"]
-edition = "2021"
+edition = "2024"
+default-run = "tiampc"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -27,3 +28,18 @@ tauri-plugin-google-auth = "0.5"
 specta-typescript = "0.0.12"
 tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
 specta = "=2.0.0-rc.25"
+log = "0.4.29"
+tokio = "1.52.3"
+# reqwest = { version = "0.13.3", features = [
+#     "json",
+#     "gzip",
+#     "cookies",
+#     "query",
+#     "rustls",
+# ], default-features = false }
+reqwest = { version = "0.12", features = [
+    "json",
+    "rustls-tls",
+    "gzip",
+    "cookies",
+], default-features = false }

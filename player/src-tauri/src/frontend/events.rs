@@ -6,9 +6,7 @@ use tauri_specta::Event;
 #[derive(Type, Event, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ChangeVidEvent {
-    Youtube {
-        code: String,
-    }
+    Youtube { code: String },
 }
 
 impl ChangeVidEvent {

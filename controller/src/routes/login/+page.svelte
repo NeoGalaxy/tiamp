@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { goto } from "$app/navigation";
+    import { commands } from "../../bindings";
     import { authenticateUser } from "../../tools/googleAuth";
 
     let output = "";
@@ -14,8 +16,16 @@
             console.log("Auth failed:", authRes.err);
             return;
         }
+        console.log(authRes.val);
         output = "Successfully logged-in.";
         outputKind = "success";
+        commands.loginSuccessful(
+            authRes.val.accessToken,
+            authRes.val.refreshToken ?? null,
+            authRes.val.idToken ?? null,
+            authRes.val.expiresAt ?? null,
+        );
+        goto("/yt/subs");
     }
 </script>
 
