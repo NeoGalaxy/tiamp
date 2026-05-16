@@ -1,7 +1,8 @@
 use crate::{
-    app::login::LoginState,
+    app::{login::LoginState, requests::ReqClient, store::subs::SubscriptionsStore},
     frontend::{commands, events},
 };
+use log::LevelFilter;
 use specta_typescript::Typescript;
 use tauri_specta::{collect_commands, collect_events};
 
@@ -25,9 +26,29 @@ pub fn build_types() {
         .expect("Failed to export typescript bindings");
 }
 
+use android_logger::{Config, FilterBuilder};
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    android_logger::init_once(
+        Config::default()
+            .with_max_level(LevelFilter::Debug) // limit log level
+            .with_tag("tiampcLog")
+            .with_filter(FilterBuilder::new().parse("off,tiampc_lib=trace").build()),
+    );
+    log::info!("Starting");
+
+    // State
+    let login = LoginState::default();
+    let client = ReqClient::new();
+    let sub_store = SubscriptionsStore::new(login.clone(), client.clone());
+
     let app = tauri::Builder::default()
+        // .plugin(
+        //     tauri_plugin_log::Builder::new()
+        //         .level(tauri_plugin_log::log::LevelFilter::Info)
+        //         .build(),
+        // )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_google_auth::init())
         .invoke_handler(tauri::generate_handler![
@@ -36,7 +57,9 @@ pub fn run() {
             commands::access_token,
             commands::get_subs,
         ])
-        .manage(LoginState::default())
+        .manage(login)
+        .manage(client)
+        .manage(sub_store)
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 

@@ -28,7 +28,7 @@ pub mod subscriptions {
     use serde::{Deserialize, Serialize};
     use specta::Type;
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct GetSubsRes<S: SubRes> {
         pub kind: String,
@@ -38,7 +38,7 @@ pub mod subscriptions {
         pub items: Vec<S>,
     }
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct PageInfo {
         pub total_results: usize,
@@ -48,7 +48,7 @@ pub mod subscriptions {
     pub trait SubRes {
         fn part_query() -> &'static str;
     }
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct SimpleSubRes {
         pub kind: String,
@@ -61,7 +61,7 @@ pub mod subscriptions {
         }
     }
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct DetailedSubRes {
         pub kind: String,
@@ -76,7 +76,7 @@ pub mod subscriptions {
         }
     }
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct ContentDetailsRes {
         pub total_item_count: u64,
@@ -84,7 +84,7 @@ pub mod subscriptions {
         pub activity_type: ActivityTypeRes,
     }
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct ChanSnippetRes {
         pub published_at: String,
@@ -95,14 +95,14 @@ pub mod subscriptions {
         pub thumbnails: ThumbnailListRes,
     }
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct ResourceIdRes {
         pub kind: String,
         pub channel_id: String,
     }
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct ThumbnailListRes {
         pub default: Option<ThumbnailRes>,
@@ -112,7 +112,7 @@ pub mod subscriptions {
         pub maxres: Option<ThumbnailRes>,
     }
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct ThumbnailRes {
         pub url: String,
@@ -120,7 +120,7 @@ pub mod subscriptions {
         pub height: Option<u32>,
     }
 
-    #[derive(Type, Serialize, Deserialize)]
+    #[derive(Debug, Type, Serialize, Deserialize)]
     #[serde(rename_all = "snake_case")]
     pub enum ActivityTypeRes {
         All,

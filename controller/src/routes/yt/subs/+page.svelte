@@ -4,17 +4,19 @@
     import { logout } from "../../../tools/googleAuth";
 
     let res = "requesting...";
-    console.log("AA");
 
     onMount(async () => {
-        console.log("blblbl");
-        const r = await commands.getSubs();
+        const r = await commands.getSubs(0, 5);
         console.log(r);
         if (r.status == "ok") {
-            res = r.data;
+            res = JSON.stringify(r.data);
         } else {
-            res = r.error.err;
+            res = JSON.stringify(r.error.err);
         }
+        logout(
+            ((await commands.accessToken()) as { status: "ok"; data: string })
+                .data,
+        );
     });
 </script>
 

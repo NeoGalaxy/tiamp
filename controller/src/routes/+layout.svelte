@@ -21,9 +21,6 @@
     /* line-height: 24px; */
     font-weight: 200;
 
-    min-height: 100vh;
-    min-width: 100vw;
-
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -33,12 +30,10 @@
 
   :global(body) {
     margin: 0;
-    min-height: 100vh;
-    min-width: 100vw;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
 
     color: var(--main-tx);
     background-color: var(--main-bg);

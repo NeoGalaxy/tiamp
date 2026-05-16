@@ -50,13 +50,11 @@
 <style>
     .container {
         margin: 0;
-        padding: 3em 0;
         display: flex;
         flex-direction: column;
         justify-content: center;
         text-align: center;
-        /* width: 100%; */
-        /* height: 100%; */
+        height: 100vh;
 
         gap: 1em;
     }

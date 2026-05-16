@@ -93,6 +93,7 @@ fn update(buffer: &mut HashMap<YtSubId, YtSub>, call_res: Vec<DetailedSubRes>) {
 }
 
 async fn fetch_to(needed_len: usize, sub_list: &mut Inner, login: &LoginState, client: &ReqClient) {
+    log::debug!("Fetching until index {needed_len}");
     let client = client.yt();
     while needed_len > sub_list.list.len()
         && sub_list.nb_subs.unwrap_or(usize::MAX) > sub_list.list.len()
@@ -117,6 +118,7 @@ async fn fetch_to(needed_len: usize, sub_list: &mut Inner, login: &LoginState, c
                 return;
             }
         };
+        log::debug!("call_result: {call_result:?}");
 
         // reset the list if needed be
         if sub_list.next_token.is_none() {
@@ -135,12 +137,19 @@ async fn fetch_to(needed_len: usize, sub_list: &mut Inner, login: &LoginState, c
                 .map(|i| i.id.as_str())
                 .collect::<Vec<_>>();
 
-            match client.get_subs_details(&access_token, &to_update).await {
-                Ok(details) => update(&mut sub_list.all_subs, details.items),
-                Err(err) => {
-                    log::error!("Update subs error: {err:?}");
-                }
-            };
+            if !to_update.is_empty() {
+                log::debug!("have to update: {to_update:?}");
+
+                match client.get_subs_details(&access_token, &to_update).await {
+                    Ok(details) => {
+                        log::debug!("successful update: {details:?}");
+                        update(&mut sub_list.all_subs, details.items)
+                    }
+                    Err(err) => {
+                        log::error!("Update subs error: {err:?}");
+                    }
+                };
+            }
         }
 
         // update the list
@@ -173,5 +182,19 @@ impl SubscriptionsStore {
                     .unwrap_or_else(YtSub::dummy)
             })
             .collect();
+    }
+
+    pub(crate) fn new(login: LoginState, client: ReqClient) -> Self {
+        Self {
+            login,
+            client,
+            inner: Mutex::new(Inner {
+                list: vec![],
+                all_subs: HashMap::new(),
+                next_token: None,
+                nb_subs: None,
+                etag: None,
+            }),
+        }
     }
 }
