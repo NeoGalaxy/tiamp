@@ -1,5 +1,5 @@
 use crate::{
-    app::LoginState,
+    app::login::LoginState,
     frontend::{commands, events},
 };
 use specta_typescript::Typescript;

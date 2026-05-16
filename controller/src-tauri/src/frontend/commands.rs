@@ -1,9 +1,9 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use reqwest::header::{ACCEPT, AUTHORIZATION};
+use tokio::time::Instant;
 
 use crate::{
-    app::LoginState,
+    app::{login::LoginState, requests::ReqClient},
     frontend::types::{CommandError, CurrentState, RequestError},
 };
 
@@ -46,26 +46,12 @@ pub async fn access_token(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_subs(login_st: tauri::State<'_, LoginState>) -> Result<String, CommandError> {
+pub async fn get_subs(
+    login_st: tauri::State<'_, LoginState>,
+    client: tauri::State<'_, ReqClient>,
+) -> Result<String, CommandError> {
     let token = login_st.access_token().await.ok_or(CommandError::Request {
         err: RequestError::NotAuthenticated,
     })?;
-    let client = reqwest::Client::new();
-    let subs = client
-        .get("https://www.googleapis.com/youtube/v3/subscriptions")
-        .header(AUTHORIZATION, format!("Bearer {token}"))
-        .header(ACCEPT, "application/json")
-        .query(&[
-            ("part", "contentDetails,id,snippet,subscriberSnippet"),
-            ("mine", "true"),
-        ])
-        .send()
-        .await
-        .map_err(|e| CommandError::Other {
-            err: format!("Can't send: {}", dbg!(e)),
-        })?;
-
-    return dbg!(subs.text().await).map_err(|e| CommandError::Other {
-        err: format!("Err during rcp: {}", e),
-    });
+    return Ok(client.yt().get_subs(token).await?);
 }
