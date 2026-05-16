@@ -3,9 +3,14 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use crate::{
-    app::{login::LoginState, requests::ReqClient},
-    frontend::types::{CommandError, CurrentState, RequestError},
+    app::{
+        login::LoginState,
+        store::subs::{SubscriptionsStore, YtSub},
+    },
+    frontend::types::{CommandError, CurrentState},
 };
+
+use super::types::RequestError;
 
 #[tauri::command]
 #[specta::specta]
@@ -38,20 +43,20 @@ pub async fn login_successful(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn access_token(
-    login_st: tauri::State<'_, LoginState>,
-) -> Result<Option<String>, CommandError> {
-    Ok(login_st.access_token().await)
+pub async fn access_token(login_st: tauri::State<'_, LoginState>) -> Result<String, CommandError> {
+    login_st.access_token().await.ok_or(CommandError::Request {
+        err: RequestError::NotAuthenticated,
+    })
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_subs(
-    login_st: tauri::State<'_, LoginState>,
-    client: tauri::State<'_, ReqClient>,
-) -> Result<String, CommandError> {
-    let token = login_st.access_token().await.ok_or(CommandError::Request {
-        err: RequestError::NotAuthenticated,
-    })?;
-    return Ok(client.yt().get_subs(token).await?);
+    subscriptions: tauri::State<'_, SubscriptionsStore>,
+    start_index: u32,
+    size: u32,
+) -> Result<Vec<YtSub>, CommandError> {
+    Ok(subscriptions
+        .get_subs(start_index as usize, size as usize)
+        .await)
 }

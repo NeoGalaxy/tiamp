@@ -7,8 +7,8 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	currentState: () => typedError<CurrentState, CommandError>(__TAURI_INVOKE("current_state")),
 	loginSuccessful: (accessToken: string, refreshToken: string | null, idToken: string | null, expiresAt: number | null) => typedError<null, CommandError>(__TAURI_INVOKE("login_successful", { accessToken, refreshToken, idToken, expiresAt })),
-	accessToken: () => typedError<string | null, CommandError>(__TAURI_INVOKE("access_token")),
-	getSubs: () => typedError<string, CommandError>(__TAURI_INVOKE("get_subs")),
+	accessToken: () => typedError<string, CommandError>(__TAURI_INVOKE("access_token")),
+	getSubs: (startIndex: number, size: number) => typedError<YtSub[], CommandError>(__TAURI_INVOKE("get_subs", { startIndex, size })),
 };
 
 /** Events */
@@ -17,7 +17,9 @@ export const events = {
 };
 
 /* Types */
-export type CommandError = { kind: "request"; err: RequestError } | { kind: "other"; err: string };
+export type ApiReqError = { kind: "send_error"; err: string } | { kind: "reception_error"; err: string } | { kind: "other"; code: number; detail: string };
+
+export type CommandError = { kind: "request"; err: RequestError };
 
 export type CurrentState = "Unlogged" | "Browsing";
 
@@ -26,7 +28,14 @@ export type RenewTokenEvent = {
 	refresh_token: string,
 };
 
-export type RequestError = "NotAuthenticated";
+export type RequestError = "not_authenticated" | { api: ApiReqError };
+
+export type YtSub = {
+	title: string,
+	description: string,
+	chan_id: string,
+	thumbnail: string,
+};
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

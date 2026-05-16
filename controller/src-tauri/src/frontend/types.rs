@@ -14,7 +14,7 @@ pub enum CurrentState {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CommandError {
     Request { err: RequestError },
-    Other { err: String },
+    // Other { err: String },
 }
 
 impl From<RequestError> for CommandError {
