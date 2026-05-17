@@ -1,13 +1,15 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { commands, type RequestError, type YtSub } from "../../../bindings";
+    import { commands, type YtChan } from "../../../bindings";
     import { R } from "../../../tools/resultTypes";
+    import type { Snapshot } from "./$types";
 
     let nb_subs = $state(0);
+    let subs_index = $state(0);
+    let subs: YtChan[] | undefined = $state(undefined);
+
     commands.getNbSubs().then((s) => (nb_subs = new R(s).unwrap_or(0)));
 
-    let subs_index = $state(0);
-    let subs: YtSub[] | undefined = $state(undefined);
     let error: String | undefined = $state(undefined);
     let sub_width = $state(1);
     let sub_height = $state(1);
@@ -24,6 +26,22 @@
         subs === undefined ? undefined : nb_lines * (sub_height + gap) + gap,
     );
 
+    export const snapshot: Snapshot<
+        [number, number, YtChan[] | undefined, number | undefined, number]
+    > = {
+        capture: () => [nb_subs, subs_index, subs, container_height, scroll_y],
+        restore: (value) => {
+            nb_subs = value[0];
+            subs_index = value[1];
+            subs = value[2];
+            container_height = value[3];
+            setTimeout(() => {
+                // hideous...
+                scroll_y = value[4];
+            }, 100);
+        },
+    };
+
     let running = false;
     let todo: [number, number] = [0, 0];
 
@@ -35,16 +53,15 @@
                 subs = data;
                 subs_index = start;
                 if (todo[0] != start || todo[1] != end) {
-                    console.log(
-                        `list changed: (${start}, ${end}) -> (${todo[0]}, ${todo[1]})`,
-                    );
                     return updateLoop();
                 }
                 running = false;
             },
             async (err) => {
                 running = false;
-                if (err.err == "not_authenticated") {
+                if (err.kind == "not_found") {
+                    error = "Ok something went wrong";
+                } else if (err.err == "not_authenticated") {
                     error = err.err;
                 } else {
                     error = err.err.api.kind;
@@ -90,7 +107,8 @@
         ></div>
         {#if subs !== undefined}
             {#each subs as sub, i}
-                <div
+                <a
+                    href="/yt/chan/{sub.chan_id}"
                     class="subscription"
                     style:top="{Math.floor((i + subs_index) / 2) *
                         (sub_height + gap)}px"
@@ -100,7 +118,7 @@
                 >
                     <img src={sub.thumbnail} alt="{sub.title} thumbnail" />
                     <p>{sub.title}</p>
-                </div>
+                </a>
             {/each}
         {:else if error !== undefined}
             <p class="error">Error: {error}</p>
@@ -113,32 +131,6 @@
 <style>
     .container {
         position: relative;
-        margin: 0;
-        /* display: flex; */
-        /* flex-direction: row; */
-        /* flex-wrap: wrap; */
-        /* justify-content: center; */
-        /* align-items: center; */
-        /* text-align: center; */
-        /* height: 100vh; */
-        /* gap: 1em; */
-
-        width: calc(100vw - var(--side-margin) * 2);
-
-        margin: 0 var(--side-margin) var(--bottom-margin);
-    }
-    header {
-        padding: var(--top-margin) var(--side-margin) 0.5em;
-        background-color: var(--colored-bg);
-        color: var(--colored-bg-tx);
-        margin-bottom: 1em;
-        h1 {
-            font-family: "AkayaKanadaka";
-            font-size: 2.4rem;
-        }
-        position: sticky;
-        top: 0;
-        z-index: 1;
     }
 
     .error {
@@ -147,6 +139,8 @@
 
     .subscription,
     #golden_subscription {
+        color: unset;
+        text-decoration: unset;
         --height: min(10vw, 10vh);
         width: calc(var(--height) * 4 - var(--side-margin));
         height: var(--height);

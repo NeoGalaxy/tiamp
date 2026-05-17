@@ -28,6 +28,25 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  :global(header) {
+    padding: var(--top-margin) var(--side-margin) 0.5em;
+    background-color: var(--colored-bg);
+    color: var(--colored-bg-tx);
+    margin-bottom: 1em;
+    :global(h1) {
+      font-family: "AkayaKanadaka";
+      font-size: 2.4rem;
+    }
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  :global(main) {
+    width: calc(100vw - var(--side-margin) * 2);
+    margin: 0 var(--side-margin) var(--bottom-margin);
+  }
+
   :global(h1) {
     margin: 0;
   }
@@ -54,6 +73,7 @@
 
   :global(.th-light) {
     --main-tx: #0e1836;
+    --secondary-tx: #46515f;
     --main-bg: #f6f6f6;
     --main-side-fg: #2c56a4;
 
@@ -70,9 +90,12 @@
 
   :global(.th-deep) {
     --main-tx: #ffffff;
+    --secondary-tx: #c0cfec;
     --main-bg: #161d2a;
     --main-side-fg: #8099c7;
+
     --colored-bg: #4279a1;
+    --colored-side-bg: #30546d;
     --colored-bg-tx: #ffffff;
 
     --red-tx: #ff3a00;

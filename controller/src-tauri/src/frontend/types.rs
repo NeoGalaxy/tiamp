@@ -13,6 +13,7 @@ pub enum CurrentState {
 #[derive(Type, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CommandError {
+    NotFound,
     Request { err: RequestError },
     // Other { err: String },
 }

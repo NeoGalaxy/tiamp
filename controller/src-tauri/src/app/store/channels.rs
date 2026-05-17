@@ -1,0 +1,484 @@
+use std::{
+    borrow::Borrow,
+    collections::{HashMap, hash_map},
+    hash::Hash,
+};
+
+use serde::Serialize;
+use specta::Type;
+use tokio::sync::Mutex;
+
+use crate::app::{
+    login::LoginState,
+    requests::{
+        ReqClient,
+        yt::{
+            channels::{ChannelRes, ChannelStatisticsRes},
+            subscriptions::{DetailedSubRes, GetSubsOrder, SimpleSubRes},
+        },
+    },
+};
+
+pub struct SubsAndChans {
+    list: Vec<YtSubId>,
+    subs: HashMap<YtSubId, YtChanId>,
+    all_chans: HashMap<YtChanId, YtChan>,
+    next_token: Option<String>,
+    nb_subs: Option<usize>,
+    etag: Option<String>,
+}
+
+#[derive(Type, Serialize, Clone)]
+pub struct Video {
+    id: String,
+    thumbnail: Option<String>,
+    title: String,
+    description: String,
+}
+
+pub struct YtChanVids {
+    next_token: Option<String>,
+    vids: Vec<Video>,
+    nb_vids: Option<usize>,
+    etag: Option<String>,
+}
+
+pub struct ChannelsStore {
+    login: LoginState,
+    client: ReqClient,
+    subs_chans: Mutex<SubsAndChans>,
+    chans_vids: Mutex<HashMap<YtChanId, YtChanVids>>,
+}
+
+#[derive(Debug, Clone, Hash, PartialEq, Eq)]
+pub struct YtSubId(String);
+
+impl Borrow<String> for YtSubId {
+    fn borrow(&self) -> &String {
+        &self.0
+    }
+}
+
+#[derive(Debug, Clone, Hash, PartialEq, Eq)]
+pub struct YtChanId(String);
+
+impl Borrow<String> for YtChanId {
+    fn borrow(&self) -> &String {
+        &self.0
+    }
+}
+impl Borrow<str> for YtChanId {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Type, Serialize, Clone)]
+pub struct YtChan {
+    title: String,
+    description: String,
+    chan_id: String,
+    thumbnail: String,
+    details: Option<YtChanDetails>,
+}
+
+#[derive(Type, Serialize, Clone)]
+pub struct YtChanDetails {
+    banner: Option<String>,
+    url_tag: Option<String>,
+    stats: Option<ChannelStatisticsRes>,
+    uploads_playlist: String,
+    topics: Vec<String>,
+}
+
+impl YtChan {
+    pub fn dummy() -> Self {
+        Self {
+            title: "...".into(),
+            description: "Loading error".into(),
+            chan_id: "".into(),
+            thumbnail: "".into(),
+            details: None,
+        }
+    }
+}
+
+fn continue_list(list: &mut Vec<YtSubId>, call_res: Vec<SimpleSubRes>) {
+    list.extend(call_res.into_iter().map(|subres| YtSubId(subres.id)));
+}
+
+fn update_subs(buffer: &mut HashMap<YtSubId, YtChanId>, call_res: &[DetailedSubRes]) {
+    for res in call_res {
+        buffer.insert(
+            YtSubId(res.id.clone()),
+            YtChanId(res.snippet.resource_id.channel_id.clone()),
+        );
+    }
+}
+
+fn update_chans(buffer: &mut HashMap<YtChanId, YtChan>, call_res: Vec<DetailedSubRes>) {
+    for res in call_res {
+        let thumbnail = (res.snippet.thumbnails.medium)
+            .or(res.snippet.thumbnails.default)
+            .or(res.snippet.thumbnails.high)
+            .map(|t| t.url)
+            .unwrap_or("".to_string());
+        match buffer.entry(YtChanId(res.snippet.resource_id.channel_id.clone())) {
+            hash_map::Entry::Occupied(mut occupied_entry) => {
+                let entry = occupied_entry.get_mut();
+                entry.title = res.snippet.title;
+                entry.description = res.snippet.description;
+                entry.chan_id = res.snippet.resource_id.channel_id;
+                entry.thumbnail = thumbnail;
+                entry.details = None;
+            }
+            hash_map::Entry::Vacant(vacant_entry) => {
+                vacant_entry.insert(YtChan {
+                    title: res.snippet.title,
+                    description: res.snippet.description,
+                    chan_id: res.snippet.resource_id.channel_id,
+                    thumbnail,
+                    details: None,
+                });
+            }
+        }
+    }
+}
+
+fn update_chans_details(buffer: &mut HashMap<YtChanId, YtChan>, call_res: Vec<ChannelRes>) {
+    for res in call_res {
+        let thumbnail = (res.snippet.thumbnails.medium)
+            .or(res.snippet.thumbnails.default)
+            .or(res.snippet.thumbnails.high)
+            .map(|t| t.url)
+            .unwrap_or("".to_string());
+        let details = YtChanDetails {
+            banner: res.branding_settings.image.banner_external_url,
+            url_tag: res.snippet.custom_url,
+            stats: Some(res.statistics),
+            uploads_playlist: res.content_details.related_playlists.uploads,
+            topics: res.topic_details.topic_categories,
+        };
+        match buffer.entry(YtChanId(res.id.clone())) {
+            hash_map::Entry::Occupied(mut occupied_entry) => {
+                let entry = occupied_entry.get_mut();
+                entry.title = res.snippet.title;
+                entry.description = res.snippet.description;
+                entry.chan_id = res.id;
+                entry.thumbnail = thumbnail;
+                entry.details = Some(details);
+            }
+            hash_map::Entry::Vacant(vacant_entry) => {
+                vacant_entry.insert(YtChan {
+                    title: res.snippet.title,
+                    description: res.snippet.description,
+                    chan_id: res.id,
+                    thumbnail,
+                    details: Some(details),
+                });
+            }
+        }
+    }
+}
+
+async fn fetch_subs_to(
+    start: usize,
+    size: usize,
+    sub_list: &mut SubsAndChans,
+    login: &LoginState,
+    client: &ReqClient,
+) {
+    let client = client.yt();
+
+    let Some(access_token) = login.access_token().await else {
+        log::error!("No access token found");
+        return;
+    };
+    log::trace!("access token obtained");
+
+    let end = start.saturating_add(size);
+    log::debug!("got {} subs, need {end}.", sub_list.list.len());
+    log::debug!("total is {:?} subs, need {end}.", sub_list.nb_subs);
+    while end > sub_list.list.len() && sub_list.nb_subs.unwrap_or(usize::MAX) > sub_list.list.len()
+    {
+        let call_result = match client
+            .list_subs::<SimpleSubRes>(
+                &access_token,
+                sub_list.next_token.as_deref(),
+                GetSubsOrder::Relevance,
+            )
+            .await
+        {
+            Ok(res) => res,
+            Err(err) => {
+                log::error!("Get subs error: {err:#?}");
+                sub_list.next_token = None;
+                return;
+            }
+        };
+        log::debug!(
+            "finished list_subs, got {} results.",
+            call_result.items.len()
+        );
+        log::trace!("call_result: {call_result:#?}");
+
+        // reset the list if needed be
+        if sub_list.next_token.is_none() {
+            log::debug!("Next token is none => reset");
+            // This was the first page
+            sub_list.list.clear();
+            sub_list.list.reserve(call_result.page_info.total_results);
+            sub_list.nb_subs = Some(call_result.page_info.total_results);
+        }
+
+        log::trace!("Updating list");
+        // update the list
+        continue_list(&mut sub_list.list, call_result.items);
+
+        // update the sub list
+        sub_list.etag = Some(call_result.etag);
+        sub_list.next_token = call_result.next_page_token;
+    }
+
+    log::debug!("taking subs from list of size {}.", sub_list.list.len());
+    // update all the unknown subs
+    let to_update = sub_list
+        .list
+        .iter()
+        .skip(start)
+        .take(size)
+        .filter(|i| !sub_list.subs.contains_key(*i))
+        .map(|i| i.0.as_str())
+        .collect::<Vec<_>>();
+    log::debug!("Got list to update of size {}.", to_update.len());
+
+    if !to_update.is_empty() {
+        log::trace!("have to update: {to_update:?}");
+        let mut page = None;
+        loop {
+            match client
+                .get_subs_details(&access_token, &to_update, page.as_deref())
+                .await
+            {
+                Ok(details) => {
+                    log::trace!("successful update: {details:?}");
+                    page = details.next_page_token;
+                    update_subs(&mut sub_list.subs, &details.items);
+                    update_chans(&mut sub_list.all_chans, details.items);
+                }
+                Err(err) => {
+                    log::error!("Update subs error: {err:?}");
+                    break;
+                }
+            };
+            if page.is_none() {
+                break;
+            }
+        }
+    }
+}
+
+async fn load_details(
+    sub_list: &mut SubsAndChans,
+    login: &LoginState,
+    client: &ReqClient,
+    ids: &[&str],
+) {
+    let client = client.yt();
+
+    let Some(access_token) = login.access_token().await else {
+        log::error!("No access token found");
+        return;
+    };
+
+    let mut page = None;
+    loop {
+        match client
+            .get_chans_details(&access_token, ids, page.as_deref())
+            .await
+        {
+            Ok(details) => {
+                log::trace!("successful update: {details:?}");
+                page = details.next_page_token;
+                update_chans_details(&mut sub_list.all_chans, details.items);
+            }
+            Err(err) => {
+                log::error!("Update subs error: {err:?}");
+                break;
+            }
+        };
+        if page.is_none() {
+            break;
+        }
+    }
+}
+
+async fn fetch_chan_vids_to(
+    start: usize,
+    size: usize,
+    chan_id: &str,
+    vid_list: &mut HashMap<YtChanId, YtChanVids>,
+    login: &LoginState,
+    client: &ReqClient,
+) {
+    let client = client.yt();
+
+    let Some(access_token) = login.access_token().await else {
+        log::error!("No access token found");
+        return;
+    };
+    log::trace!("access token obtained");
+
+    let Some(user_vid_list) = vid_list.get_mut(chan_id) else {
+        return;
+    };
+
+    let end = start.saturating_add(size);
+
+    while end > user_vid_list.vids.len()
+        && user_vid_list.nb_vids.unwrap_or(usize::MAX) > user_vid_list.vids.len()
+    {
+        let call_result = match client
+            .list_playlist(&access_token, chan_id, user_vid_list.next_token.as_deref())
+            .await
+        {
+            Ok(res) => res,
+            Err(err) => {
+                log::error!("Get subs error: {err:#?}");
+                user_vid_list.next_token = None;
+                return;
+            }
+        };
+        log::debug!(
+            "finished list_playlist, got {} results.",
+            call_result.items.len()
+        );
+        log::debug!("call_result: {call_result:#?}");
+
+        // reset the list if needed be
+        if user_vid_list.next_token.is_none() {
+            log::debug!("Next token is none => reset");
+            // This was the first page
+            user_vid_list.vids.clear();
+            user_vid_list
+                .vids
+                .reserve(call_result.page_info.total_results);
+            user_vid_list.nb_vids = Some(call_result.page_info.total_results);
+        }
+
+        log::trace!("Updating list");
+        // update the list
+        user_vid_list
+            .vids
+            .extend(call_result.items.into_iter().map(|vid| {
+                let thumbnail = vid
+                    .snippet
+                    .thumbnails
+                    .standard
+                    .or(vid.snippet.thumbnails.high)
+                    .or(vid.snippet.thumbnails.maxres)
+                    .or(vid.snippet.thumbnails.medium)
+                    .or(vid.snippet.thumbnails.default)
+                    .map(|t| t.url);
+                Video {
+                    id: vid.id,
+                    thumbnail: thumbnail,
+                    title: vid.snippet.title,
+                    description: vid.snippet.description,
+                }
+            }));
+
+        // update the sub list
+        user_vid_list.etag = Some(call_result.etag);
+        user_vid_list.next_token = call_result.next_page_token;
+    }
+}
+
+impl ChannelsStore {
+    pub async fn get_subs(&self, start_index: usize, size: usize) -> Vec<YtChan> {
+        let mut sub_list = self.subs_chans.lock().await;
+        fetch_subs_to(start_index, size, &mut sub_list, &self.login, &self.client).await;
+
+        let selected = sub_list.list.iter().skip(start_index).take(size);
+        return selected
+            .map(|s| {
+                let chan_id = sub_list.subs.get(s);
+                let chan = chan_id.and_then(|chan| sub_list.all_chans.get(chan));
+                log::trace!(
+                    "{s:?} -> {chan_id:?} -> {}",
+                    chan.map(|c| c.title.as_str()).unwrap_or("//")
+                );
+                chan.map(|c| YtChan {
+                    details: None,
+                    ..c.clone()
+                })
+                .unwrap_or_else(YtChan::dummy)
+            })
+            .collect();
+    }
+
+    pub async fn get_nb_subs(&self) -> usize {
+        let mut sub_list = self.subs_chans.lock().await;
+        if sub_list.list.is_empty() {
+            fetch_subs_to(0, 1, &mut sub_list, &self.login, &self.client).await;
+        }
+        sub_list.nb_subs.unwrap_or(0)
+    }
+
+    pub(crate) fn new(login: LoginState, client: ReqClient) -> Self {
+        Self {
+            login,
+            client,
+            subs_chans: Mutex::new(SubsAndChans {
+                list: vec![],
+                subs: HashMap::new(),
+                all_chans: HashMap::new(),
+                next_token: None,
+                nb_subs: None,
+                etag: None,
+            }),
+            chans_vids: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub async fn get_chan_details(&self, chan_id: String) -> Option<YtChan> {
+        let mut sub_list = self.subs_chans.lock().await;
+        if sub_list
+            .all_chans
+            .get(&chan_id)
+            .and_then(|c| c.details.as_ref())
+            .is_none()
+        {
+            load_details(&mut sub_list, &self.login, &self.client, &[&chan_id]).await;
+        }
+        sub_list.all_chans.get(&chan_id).cloned()
+    }
+
+    pub async fn get_chan_vids(
+        &self,
+        chan_id: String,
+        start_index: usize,
+        size: usize,
+    ) -> Option<Vec<Video>> {
+        let mut vids = self.chans_vids.lock().await;
+        fetch_chan_vids_to(
+            start_index,
+            size,
+            &chan_id,
+            &mut vids,
+            &self.login,
+            &self.client,
+        )
+        .await;
+
+        Some(
+            vids.get(&chan_id)?
+                .vids
+                .iter()
+                .skip(start_index)
+                .take(size)
+                .cloned()
+                .collect(),
+        )
+    }
+}

@@ -8,8 +8,10 @@ export const commands = {
 	currentState: () => typedError<CurrentState, CommandError>(__TAURI_INVOKE("current_state")),
 	loginSuccessful: (accessToken: string, refreshToken: string | null, idToken: string | null, expiresAt: number | null) => typedError<null, CommandError>(__TAURI_INVOKE("login_successful", { accessToken, refreshToken, idToken, expiresAt })),
 	accessToken: () => typedError<string, CommandError>(__TAURI_INVOKE("access_token")),
-	getSubs: (startIndex: number, size: number) => typedError<YtSub[], CommandError>(__TAURI_INVOKE("get_subs", { startIndex, size })),
+	getSubs: (startIndex: number, size: number) => typedError<YtChan[], CommandError>(__TAURI_INVOKE("get_subs", { startIndex, size })),
 	getNbSubs: () => typedError<number, CommandError>(__TAURI_INVOKE("get_nb_subs")),
+	getChanDetails: (chanId: string) => typedError<YtChan, CommandError>(__TAURI_INVOKE("get_chan_details", { chanId })),
+	getChanVideos: (startIndex: number, size: number, chanId: string) => typedError<Video[], CommandError>(__TAURI_INVOKE("get_chan_videos", { startIndex, size, chanId })),
 };
 
 /** Events */
@@ -18,9 +20,16 @@ export const events = {
 };
 
 /* Types */
-export type ApiReqError = { kind: "send_error"; err: string } | { kind: "reception_error"; err: string } | { kind: "other"; code: number; detail: string } | { kind: "unauthenticated"; msg: string };
+export type ApiReqError = { kind: "send_error"; err: string } | { kind: "reception_error"; err: string } | { kind: "other"; code: number; detail: string };
 
-export type CommandError = { kind: "request"; err: RequestError };
+export type ChannelStatisticsRes = {
+	viewCount: string,
+	subscriberCount: string,
+	hiddenSubscriberCount: boolean,
+	videoCount: string,
+};
+
+export type CommandError = { kind: "not_found" } | { kind: "request"; err: RequestError };
 
 export type CurrentState = "Unlogged" | "Browsing";
 
@@ -31,11 +40,27 @@ export type RenewTokenEvent = {
 
 export type RequestError = "not_authenticated" | { api: ApiReqError };
 
-export type YtSub = {
+export type Video = {
+	id: string,
+	thumbnail: string | null,
+	title: string,
+	description: string,
+};
+
+export type YtChan = {
 	title: string,
 	description: string,
 	chan_id: string,
 	thumbnail: string,
+	details: YtChanDetails | null,
+};
+
+export type YtChanDetails = {
+	banner: string | null,
+	url_tag: string | null,
+	stats: ChannelStatisticsRes | null,
+	uploads_playlist: string,
+	topics: string[],
 };
 
 /* Tauri Specta runtime */

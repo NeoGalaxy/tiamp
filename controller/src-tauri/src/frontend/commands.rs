@@ -5,7 +5,7 @@ use tokio::time::Instant;
 use crate::{
     app::{
         login::LoginState,
-        store::subs::{SubscriptionsStore, YtSub},
+        store::channels::{ChannelsStore, Video, YtChan},
     },
     frontend::types::{CommandError, CurrentState},
 };
@@ -52,20 +52,42 @@ pub async fn access_token(login_st: tauri::State<'_, LoginState>) -> Result<Stri
 #[tauri::command]
 #[specta::specta]
 pub async fn get_subs(
-    subscriptions: tauri::State<'_, SubscriptionsStore>,
+    channels: tauri::State<'_, ChannelsStore>,
     start_index: u32,
     size: u32,
-) -> Result<Vec<YtSub>, CommandError> {
+) -> Result<Vec<YtChan>, CommandError> {
     log::info!("get_subs from {start_index} of size {size}");
-    Ok(subscriptions
-        .get_subs(start_index as usize, size as usize)
-        .await)
+    Ok(channels.get_subs(start_index as usize, size as usize).await)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_nb_subs(
-    subscriptions: tauri::State<'_, SubscriptionsStore>,
-) -> Result<u32, CommandError> {
-    Ok(subscriptions.get_nb_subs().await as u32)
+pub async fn get_nb_subs(channels: tauri::State<'_, ChannelsStore>) -> Result<u32, CommandError> {
+    Ok(channels.get_nb_subs().await as u32)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_chan_details(
+    channels: tauri::State<'_, ChannelsStore>,
+    chan_id: String,
+) -> Result<YtChan, CommandError> {
+    channels
+        .get_chan_details(chan_id)
+        .await
+        .ok_or(CommandError::NotFound)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_chan_videos(
+    channels: tauri::State<'_, ChannelsStore>,
+    start_index: u32,
+    size: u32,
+    chan_id: String,
+) -> Result<Vec<Video>, CommandError> {
+    channels
+        .get_chan_vids(chan_id, start_index as usize, size as usize)
+        .await
+        .ok_or(CommandError::NotFound)
 }

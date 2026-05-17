@@ -1,5 +1,5 @@
 use crate::{
-    app::{login::LoginState, requests::ReqClient, store::subs::SubscriptionsStore},
+    app::{login::LoginState, requests::ReqClient, store::channels::ChannelsStore},
     frontend::{commands, events},
 };
 use log::LevelFilter;
@@ -18,6 +18,8 @@ pub fn build_types() {
             commands::access_token,
             commands::get_subs,
             commands::get_nb_subs,
+            commands::get_chan_details,
+            commands::get_chan_videos,
         ])
         .events(collect_events![events::RenewTokenEvent]);
 
@@ -42,7 +44,7 @@ pub fn run() {
     // State
     let login = LoginState::default();
     let client = ReqClient::new();
-    let sub_store = SubscriptionsStore::new(login.clone(), client.clone());
+    let sub_store = ChannelsStore::new(login.clone(), client.clone());
 
     let app = tauri::Builder::default()
         // .plugin(
@@ -58,6 +60,8 @@ pub fn run() {
             commands::access_token,
             commands::get_subs,
             commands::get_nb_subs,
+            commands::get_chan_details,
+            commands::get_chan_videos,
         ])
         .manage(login)
         .manage(client)
