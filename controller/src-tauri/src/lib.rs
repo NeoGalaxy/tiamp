@@ -17,6 +17,7 @@ pub fn build_types() {
             commands::login_successful,
             commands::access_token,
             commands::get_subs,
+            commands::get_nb_subs,
         ])
         .events(collect_events![events::RenewTokenEvent]);
 
@@ -56,6 +57,7 @@ pub fn run() {
             commands::login_successful,
             commands::access_token,
             commands::get_subs,
+            commands::get_nb_subs,
         ])
         .manage(login)
         .manage(client)

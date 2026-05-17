@@ -67,9 +67,9 @@ fn continue_list(list: &mut Vec<YtSubId>, call_res: Vec<SimpleSubRes>) {
 
 fn update(buffer: &mut HashMap<YtSubId, YtSub>, call_res: Vec<DetailedSubRes>) {
     for res in call_res {
-        let thumbnail = (res.snippet.thumbnails.high)
-            .or(res.snippet.thumbnails.medium)
+        let thumbnail = (res.snippet.thumbnails.medium)
             .or(res.snippet.thumbnails.default)
+            .or(res.snippet.thumbnails.high)
             .map(|t| t.url)
             .unwrap_or("".to_string());
         match buffer.entry(YtSubId(res.id)) {
@@ -105,9 +105,12 @@ async fn fetch_to(
         log::error!("No access token found");
         return;
     };
+    log::trace!("access token obtained");
 
-    while start.saturating_add(size) > sub_list.list.len()
-        && sub_list.nb_subs.unwrap_or(usize::MAX) > sub_list.list.len()
+    let end = start.saturating_add(size);
+    log::debug!("got {} subs, need {end}.", sub_list.list.len());
+    log::debug!("total is {:?} subs, need {end}.", sub_list.nb_subs);
+    while end > sub_list.list.len() && sub_list.nb_subs.unwrap_or(usize::MAX) > sub_list.list.len()
     {
         let call_result = match client
             .list_subs::<SimpleSubRes>(
@@ -119,21 +122,27 @@ async fn fetch_to(
         {
             Ok(res) => res,
             Err(err) => {
-                log::error!("Get subs error: {err:?}");
+                log::error!("Get subs error: {err:#?}");
                 sub_list.next_token = None;
                 return;
             }
         };
-        log::debug!("call_result: {call_result:?}");
+        log::debug!(
+            "finished list_subs, got {} results.",
+            call_result.items.len()
+        );
+        log::trace!("call_result: {call_result:#?}");
 
         // reset the list if needed be
         if sub_list.next_token.is_none() {
+            log::debug!("Next token is none => reset");
             // This was the first page
             sub_list.list.clear();
             sub_list.list.reserve(call_result.page_info.total_results);
             sub_list.nb_subs = Some(call_result.page_info.total_results);
         }
 
+        log::trace!("Updating list");
         // update the list
         continue_list(&mut sub_list.list, call_result.items);
 
@@ -142,6 +151,7 @@ async fn fetch_to(
         sub_list.next_token = call_result.next_page_token;
     }
 
+    log::debug!("taking subs from list of size {}.", sub_list.list.len());
     // update all the unknown subs
     let to_update = sub_list
         .list
@@ -151,19 +161,30 @@ async fn fetch_to(
         .filter(|i| !sub_list.all_subs.contains_key(*i))
         .map(|i| i.0.as_str())
         .collect::<Vec<_>>();
+    log::debug!("Got list to update of size {}.", to_update.len());
 
     if !to_update.is_empty() {
-        log::debug!("have to update: {to_update:?}");
-
-        match client.get_subs_details(&access_token, &to_update).await {
-            Ok(details) => {
-                log::debug!("successful update: {details:?}");
-                update(&mut sub_list.all_subs, details.items)
+        log::trace!("have to update: {to_update:?}");
+        let mut page = None;
+        loop {
+            match client
+                .get_subs_details(&access_token, &to_update, page.as_deref())
+                .await
+            {
+                Ok(details) => {
+                    log::trace!("successful update: {details:?}");
+                    page = details.next_page_token;
+                    update(&mut sub_list.all_subs, details.items)
+                }
+                Err(err) => {
+                    log::error!("Update subs error: {err:?}");
+                    break;
+                }
+            };
+            if page.is_none() {
+                break;
             }
-            Err(err) => {
-                log::error!("Update subs error: {err:?}");
-            }
-        };
+        }
     }
 }
 
@@ -174,6 +195,8 @@ impl SubscriptionsStore {
         return sub_list
             .list
             .iter()
+            .skip(start_index)
+            .take(size)
             .map(|s| {
                 sub_list
                     .all_subs
@@ -182,6 +205,14 @@ impl SubscriptionsStore {
                     .unwrap_or_else(YtSub::dummy)
             })
             .collect();
+    }
+
+    pub async fn get_nb_subs(&self) -> usize {
+        let mut sub_list = self.inner.lock().await;
+        if sub_list.list.is_empty() {
+            fetch_to(0, 1, &mut sub_list, &self.login, &self.client).await;
+        }
+        sub_list.nb_subs.unwrap_or(0)
     }
 
     pub(crate) fn new(login: LoginState, client: ReqClient) -> Self {

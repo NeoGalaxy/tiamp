@@ -1,5 +1,5 @@
 import { signIn, signOut, refreshToken, type TokenResponse } from '@choochmeque/tauri-plugin-google-auth-api';
-import { err, ok, type Res } from './types';
+import { err, ok, type Res } from './resultTypes';
 
 // Sign in with Google
 export async function authenticateUser(): Promise<Res<TokenResponse>> {

@@ -1,8 +1,8 @@
 <script lang="ts">
   let { children } = $props();
 
-  const currTheme = "th-dark";
-  const themes = ["th-light", "th-dark"];
+  const currTheme = "th-deep";
+  const themes = ["th-light", "th-deep"];
   let body: HTMLCanvasElement;
   $effect(() => {
     body.classList.remove(...themes);
@@ -17,7 +17,7 @@
   :root {
     /* font-family: Inter, Avenir, Helvetica, Arial, sans-serif; */
     font-family: AtkinsonNext;
-    font-size: 18px;
+    font-size: 16px;
     /* line-height: 24px; */
     font-weight: 200;
 
@@ -28,29 +28,59 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  :global(h1) {
+    margin: 0;
+  }
+
+  :global(p) {
+    margin: 0;
+  }
+
   :global(body) {
     margin: 0;
-    display: flex;
+
+    /* display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
+    align-items: center; */
 
     color: var(--main-tx);
     background-color: var(--main-bg);
+    --top-margin: 50px;
+    --side-margin: 17px;
+    --bottom-margin: 30px;
+    font-weight: var(--text-weight);
   }
 
   :global(.th-light) {
-    --main-tx: #0f0f0f;
+    --main-tx: #0e1836;
     --main-bg: #f6f6f6;
+    --main-side-fg: #2c56a4;
+
+    --colored-bg: #adbbc6;
+    --colored-bg-tx: #000000;
+
+    --red-tx: #a42600;
+    --orange-tx: #c87e18;
+    --green-tx: #03b500;
+    --blue-tx: #007ad1;
+
+    --text-weight: 300;
   }
 
-  :global(.th-dark) {
+  :global(.th-deep) {
     --main-tx: #ffffff;
+    --main-bg: #161d2a;
+    --main-side-fg: #8099c7;
+    --colored-bg: #4279a1;
+    --colored-bg-tx: #ffffff;
+
     --red-tx: #ff3a00;
     --orange-tx: #ffaa30;
     --green-tx: #00ff50;
     --blue-tx: #33aaff;
-    --main-bg: #161d2a;
+
+    --text-weight: 200;
   }
 
   @font-face {

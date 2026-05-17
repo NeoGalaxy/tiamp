@@ -9,6 +9,7 @@ export const commands = {
 	loginSuccessful: (accessToken: string, refreshToken: string | null, idToken: string | null, expiresAt: number | null) => typedError<null, CommandError>(__TAURI_INVOKE("login_successful", { accessToken, refreshToken, idToken, expiresAt })),
 	accessToken: () => typedError<string, CommandError>(__TAURI_INVOKE("access_token")),
 	getSubs: (startIndex: number, size: number) => typedError<YtSub[], CommandError>(__TAURI_INVOKE("get_subs", { startIndex, size })),
+	getNbSubs: () => typedError<number, CommandError>(__TAURI_INVOKE("get_nb_subs")),
 };
 
 /** Events */
@@ -17,7 +18,7 @@ export const events = {
 };
 
 /* Types */
-export type ApiReqError = { kind: "send_error"; err: string } | { kind: "reception_error"; err: string } | { kind: "other"; code: number; detail: string };
+export type ApiReqError = { kind: "send_error"; err: string } | { kind: "reception_error"; err: string } | { kind: "other"; code: number; detail: string } | { kind: "unauthenticated"; msg: string };
 
 export type CommandError = { kind: "request"; err: RequestError };
 

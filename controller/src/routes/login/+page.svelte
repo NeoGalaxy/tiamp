@@ -53,8 +53,10 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
+        align-items: center;
         text-align: center;
         height: 100vh;
+        width: 100vw;
 
         gap: 1em;
     }
@@ -63,6 +65,10 @@
         text-align: center;
         font-family: "AkayaKanadaka";
         font-size: 4rem;
+    }
+
+    p {
+        margin: 0.7em;
     }
 
     button {
@@ -76,6 +82,7 @@
         background-color: #ffffff;
         transition: border-color 0.25s;
         box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
+        width: 60vw;
     }
 
     button {

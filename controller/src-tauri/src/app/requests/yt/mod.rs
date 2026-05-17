@@ -10,6 +10,8 @@ pub enum ApiReqError {
     SendError { err: String },
     ReceptionError { err: String },
     Other { code: u16, detail: String },
+
+    Unauthenticated { msg: String },
 }
 
 impl ApiReqError {
@@ -160,6 +162,7 @@ impl YtClient<'_> {
             ("part", S::part_query()),
             ("mine", "true"),
             ("order", order.to_str()),
+            ("maxResults", "50"),
         ];
         if let Some(t) = page_token.as_ref() {
             query.push(("pageToken", &t));
@@ -190,13 +193,17 @@ impl YtClient<'_> {
         &self,
         access_token: &str,
         channels_ids: &[&str],
+        page_token: Option<&str>,
     ) -> Result<GetSubsRes<DetailedSubRes>, ApiReqError> {
-        let query = &[
+        let ids = channels_ids.join(",");
+        let mut query = vec![
             ("part", DetailedSubRes::part_query()),
-            ("mine", "true"),
             ("order", GetSubsOrder::Alphabetical.to_str()),
-            ("forChannelId", &channels_ids.join(",")),
+            ("id", &ids),
         ];
+        if let Some(t) = page_token.as_ref() {
+            query.push(("pageToken", &t));
+        }
         let res = self
             .inner
             .get("https://www.googleapis.com/youtube/v3/subscriptions")

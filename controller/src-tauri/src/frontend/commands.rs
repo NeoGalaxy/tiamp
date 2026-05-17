@@ -56,7 +56,16 @@ pub async fn get_subs(
     start_index: u32,
     size: u32,
 ) -> Result<Vec<YtSub>, CommandError> {
+    log::info!("get_subs from {start_index} of size {size}");
     Ok(subscriptions
         .get_subs(start_index as usize, size as usize)
         .await)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_nb_subs(
+    subscriptions: tauri::State<'_, SubscriptionsStore>,
+) -> Result<u32, CommandError> {
+    Ok(subscriptions.get_nb_subs().await as u32)
 }
