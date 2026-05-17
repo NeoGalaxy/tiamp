@@ -3,10 +3,11 @@ import { err, ok, type Res } from './types';
 
 // Sign in with Google
 export async function authenticateUser(): Promise<Res<TokenResponse>> {
+    console.log("starting auth");
     try {
         const response = await signIn({
             clientId: import.meta.env.VITE_CLIENT_ID, // Client id is a public information
-            clientSecret: import.meta.env.VITE_CLIENT_SECRET, // Required for desktop platforms
+            // clientSecret: import.meta.env.VITE_CLIENT_SECRET, // Required for desktop platforms
             scopes: ['https://www.googleapis.com/auth/youtube.readonly'],
             // hostedDomain: 'example.com', // Optional: restrict to specific domain
             // loginHint: 'user@example.com', // Optional: pre-fill email
@@ -14,8 +15,11 @@ export async function authenticateUser(): Promise<Res<TokenResponse>> {
             // successHtmlResponse: '<h1>Success!</h1>' // Optional: custom success message (desktop)
         })
 
+        console.log(`Got token: ${response.accessToken}`);
+
         return ok(response);
     } catch (error) {
+        console.error(`Failed auth`);
         return err(error);
     }
 }
@@ -24,7 +28,8 @@ export async function authenticateUser(): Promise<Res<TokenResponse>> {
 export async function logout(accessToken?: string): Promise<Res<undefined>> {
     try {
         // With token revocation (recommended)
-        await signOut({ accessToken });
+        // await signOut({ accessToken, flowType: "native" });
+        await signOut({ flowType: "native" });
         // Or local sign-out only
         // await signOut();
         console.log('Successfully signed out');

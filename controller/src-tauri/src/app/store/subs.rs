@@ -92,17 +92,23 @@ fn update(buffer: &mut HashMap<YtSubId, YtSub>, call_res: Vec<DetailedSubRes>) {
     }
 }
 
-async fn fetch_to(needed_len: usize, sub_list: &mut Inner, login: &LoginState, client: &ReqClient) {
-    log::debug!("Fetching until index {needed_len}");
+async fn fetch_to(
+    start: usize,
+    size: usize,
+    sub_list: &mut Inner,
+    login: &LoginState,
+    client: &ReqClient,
+) {
     let client = client.yt();
-    while needed_len > sub_list.list.len()
+
+    let Some(access_token) = login.access_token().await else {
+        log::error!("No access token found");
+        return;
+    };
+
+    while start.saturating_add(size) > sub_list.list.len()
         && sub_list.nb_subs.unwrap_or(usize::MAX) > sub_list.list.len()
     {
-        let Some(access_token) = login.access_token().await else {
-            log::error!("No access token found");
-            return;
-        };
-
         let call_result = match client
             .list_subs::<SimpleSubRes>(
                 &access_token,
@@ -128,30 +134,6 @@ async fn fetch_to(needed_len: usize, sub_list: &mut Inner, login: &LoginState, c
             sub_list.nb_subs = Some(call_result.page_info.total_results);
         }
 
-        // update all the unknown subs
-        {
-            let to_update = call_result
-                .items
-                .iter()
-                .filter(|i| sub_list.all_subs.contains_key(&i.id))
-                .map(|i| i.id.as_str())
-                .collect::<Vec<_>>();
-
-            if !to_update.is_empty() {
-                log::debug!("have to update: {to_update:?}");
-
-                match client.get_subs_details(&access_token, &to_update).await {
-                    Ok(details) => {
-                        log::debug!("successful update: {details:?}");
-                        update(&mut sub_list.all_subs, details.items)
-                    }
-                    Err(err) => {
-                        log::error!("Update subs error: {err:?}");
-                    }
-                };
-            }
-        }
-
         // update the list
         continue_list(&mut sub_list.list, call_result.items);
 
@@ -159,18 +141,36 @@ async fn fetch_to(needed_len: usize, sub_list: &mut Inner, login: &LoginState, c
         sub_list.etag = Some(call_result.etag);
         sub_list.next_token = call_result.next_page_token;
     }
+
+    // update all the unknown subs
+    let to_update = sub_list
+        .list
+        .iter()
+        .skip(start)
+        .take(size)
+        .filter(|i| !sub_list.all_subs.contains_key(*i))
+        .map(|i| i.0.as_str())
+        .collect::<Vec<_>>();
+
+    if !to_update.is_empty() {
+        log::debug!("have to update: {to_update:?}");
+
+        match client.get_subs_details(&access_token, &to_update).await {
+            Ok(details) => {
+                log::debug!("successful update: {details:?}");
+                update(&mut sub_list.all_subs, details.items)
+            }
+            Err(err) => {
+                log::error!("Update subs error: {err:?}");
+            }
+        };
+    }
 }
 
 impl SubscriptionsStore {
     pub async fn get_subs(&self, start_index: usize, size: usize) -> Vec<YtSub> {
         let mut sub_list = self.inner.lock().await;
-        fetch_to(
-            start_index.saturating_add(size),
-            &mut sub_list,
-            &self.login,
-            &self.client,
-        )
-        .await;
+        fetch_to(start_index, size, &mut sub_list, &self.login, &self.client).await;
         return sub_list
             .list
             .iter()
