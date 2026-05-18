@@ -36,12 +36,12 @@ pub struct PlaylistItemSnippetRes {
     pub title: String,
     pub description: String,
     pub thumbnails: ThumbnailListRes,
-    pub channel_title: String,
+    pub channel_title: Option<String>,
     pub playlist_id: String,
     pub position: u32,
     pub resource_id: ResourceIdRes,
-    pub video_owner_channel_title: String,
-    pub video_owner_channel_id: String,
+    pub video_owner_channel_title: Option<String>,
+    pub video_owner_channel_id: Option<String>,
 }
 
 #[derive(Debug, Type, Serialize, Deserialize)]

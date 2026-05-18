@@ -86,6 +86,7 @@ pub async fn get_chan_videos(
     size: u32,
     chan_id: String,
 ) -> Result<Vec<Video>, CommandError> {
+    log::debug!("Get vids for id {chan_id}");
     channels
         .get_chan_vids(chan_id, start_index as usize, size as usize)
         .await

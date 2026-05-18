@@ -47,7 +47,7 @@ pub struct ChannelsStore {
     login: LoginState,
     client: ReqClient,
     subs_chans: Mutex<SubsAndChans>,
-    chans_vids: Mutex<HashMap<YtChanId, YtChanVids>>,
+    chans_vids: Mutex<HashMap<YtPlaylistId, YtChanVids>>,
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
@@ -68,6 +68,18 @@ impl Borrow<String> for YtChanId {
     }
 }
 impl Borrow<str> for YtChanId {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+#[derive(Debug, Clone, Hash, PartialEq, Eq)]
+pub struct YtPlaylistId(String);
+impl Borrow<String> for YtPlaylistId {
+    fn borrow(&self) -> &String {
+        &self.0
+    }
+}
+impl Borrow<str> for YtPlaylistId {
     fn borrow(&self) -> &str {
         &self.0
     }
@@ -153,7 +165,10 @@ fn update_chans_details(buffer: &mut HashMap<YtChanId, YtChan>, call_res: Vec<Ch
             .map(|t| t.url)
             .unwrap_or("".to_string());
         let details = YtChanDetails {
-            banner: res.branding_settings.image.banner_external_url,
+            banner: res
+                .branding_settings
+                .image
+                .and_then(|i| i.banner_external_url),
             url_tag: res.snippet.custom_url,
             stats: Some(res.statistics),
             uploads_playlist: res.content_details.related_playlists.uploads,
@@ -303,7 +318,7 @@ async fn load_details(
                 update_chans_details(&mut sub_list.all_chans, details.items);
             }
             Err(err) => {
-                log::error!("Update subs error: {err:?}");
+                log::error!("Load chan details error: {err:?}");
                 break;
             }
         };
@@ -316,8 +331,8 @@ async fn load_details(
 async fn fetch_chan_vids_to(
     start: usize,
     size: usize,
-    chan_id: &str,
-    vid_list: &mut HashMap<YtChanId, YtChanVids>,
+    playlist_id: &str,
+    vid_list: &mut HashMap<YtPlaylistId, YtChanVids>,
     login: &LoginState,
     client: &ReqClient,
 ) {
@@ -329,9 +344,14 @@ async fn fetch_chan_vids_to(
     };
     log::trace!("access token obtained");
 
-    let Some(user_vid_list) = vid_list.get_mut(chan_id) else {
-        return;
-    };
+    let user_vid_list = vid_list
+        .entry(YtPlaylistId(playlist_id.to_owned()))
+        .or_insert(YtChanVids {
+            next_token: None,
+            vids: vec![],
+            nb_vids: None,
+            etag: None,
+        });
 
     let end = start.saturating_add(size);
 
@@ -339,12 +359,16 @@ async fn fetch_chan_vids_to(
         && user_vid_list.nb_vids.unwrap_or(usize::MAX) > user_vid_list.vids.len()
     {
         let call_result = match client
-            .list_playlist(&access_token, chan_id, user_vid_list.next_token.as_deref())
+            .list_playlist(
+                &access_token,
+                &playlist_id,
+                user_vid_list.next_token.as_deref(),
+            )
             .await
         {
             Ok(res) => res,
             Err(err) => {
-                log::error!("Get subs error: {err:#?}");
+                log::error!("Get vids error: {err:#?}");
                 user_vid_list.next_token = None;
                 return;
             }
@@ -460,20 +484,29 @@ impl ChannelsStore {
         start_index: usize,
         size: usize,
     ) -> Option<Vec<Video>> {
+        let subs = self.subs_chans.lock().await;
+        let Some(channel) = subs.all_chans.get(&chan_id) else {
+            log::debug!("Can't find channel of id {chan_id}");
+            return None;
+        };
         let mut vids = self.chans_vids.lock().await;
+        let playlist_id = &channel.details.as_ref()?.uploads_playlist;
         fetch_chan_vids_to(
             start_index,
             size,
-            &chan_id,
+            playlist_id,
             &mut vids,
             &self.login,
             &self.client,
         )
         .await;
 
+        let Some(get) = vids.get(playlist_id) else {
+            log::debug!("The videos for {chan_id} were not loaded");
+            return None;
+        };
         Some(
-            vids.get(&chan_id)?
-                .vids
+            get.vids
                 .iter()
                 .skip(start_index)
                 .take(size)

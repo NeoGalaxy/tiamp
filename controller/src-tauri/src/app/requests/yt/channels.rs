@@ -104,14 +104,14 @@ pub struct ChannelStatusRes {
     pub privacy_status: String,
     pub is_linked: bool,
     pub long_uploads_status: String,
-    pub made_for_kids: bool,
+    pub made_for_kids: Option<bool>,
 }
 
 #[derive(Debug, Type, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrandingSettingsRes {
     pub channel: BrandingChannelRes,
-    pub image: BrandingImageRes,
+    pub image: Option<BrandingImageRes>,
 }
 
 #[derive(Debug, Type, Serialize, Deserialize)]

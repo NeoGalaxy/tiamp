@@ -15,8 +15,6 @@ export async function authenticateUser(): Promise<Res<TokenResponse>> {
             // successHtmlResponse: '<h1>Success!</h1>' // Optional: custom success message (desktop)
         })
 
-        console.log(`Got token: ${response.accessToken}`);
-
         return ok(response);
     } catch (error) {
         console.error(`Failed auth`);

@@ -22,6 +22,7 @@ pub mod subscriptions;
 pub enum ApiReqError {
     SendError { err: String },
     ReceptionError { err: String },
+    ParsingError { err: String },
     Other { code: u16, detail: String },
     // Unauthenticated { msg: String },
 }
@@ -64,12 +65,18 @@ impl YtClient<'_> {
         if !res.status().is_success() {
             return Err(ApiReqError::from_res(res).await);
         }
-        return Ok(res
-            .json::<T>()
+        let bytes = res
+            .bytes()
             .await
             .map_err(|err| ApiReqError::ReceptionError {
                 err: err.without_url().to_string(),
-            })?);
+            })?;
+        Ok(serde_json::from_slice::<'_, T>(&bytes).map_err(|err| {
+            log::debug!("Error parsing {}", String::from_utf8_lossy(&bytes));
+            ApiReqError::ParsingError {
+                err: err.to_string(),
+            }
+        })?)
     }
 
     pub async fn list_subs<S: SubRes + DeserializeOwned>(
@@ -153,10 +160,11 @@ impl YtClient<'_> {
         playlist_id: &str,
         page_token: Option<&str>,
     ) -> Result<GetPlaylistItemsRes, ApiReqError> {
+        log::debug!("list_playlist {playlist_id}, {page_token:?}");
         let mut query = vec![
             ("playlistId", playlist_id),
-            ("part", "snippet,contentDetails,id"),
-            ("maxResults", "30"),
+            ("part", "id,snippet,contentDetails"),
+            ("maxResults", "25"),
         ];
         if let Some(t) = page_token.as_ref() {
             query.push(("pageToken", &t));

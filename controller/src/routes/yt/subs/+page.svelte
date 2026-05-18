@@ -1,64 +1,38 @@
 <script lang="ts">
-    import { onMount } from "svelte";
-    import { commands, type YtChan } from "../../../bindings";
+    import {
+        commands,
+        type CommandError,
+        type YtChan,
+    } from "../../../bindings";
+    import VirtualList, {
+        type SnapContent as VListSnapContent,
+    } from "../../../components/VirtualList.svelte";
     import { R } from "../../../tools/resultTypes";
     import type { Snapshot } from "./$types";
 
     let nb_subs = $state(0);
-    let subs_index = $state(0);
-    let subs: YtChan[] | undefined = $state(undefined);
-
     commands.getNbSubs().then((s) => (nb_subs = new R(s).unwrap_or(0)));
 
     let error: String | undefined = $state(undefined);
     let sub_width = $state(1);
     let sub_height = $state(1);
-    let scroll_y = $state(0);
 
-    let container_width = $state(0);
     let screen_height = $state(0);
-
-    let left_margin = $derived((container_width - 2 * sub_width) / 4);
-    let gap = $derived(left_margin);
-    let nb_per_line = $derived(Math.floor(container_width / sub_width));
-    let nb_lines = $derived(Math.ceil(nb_subs / nb_per_line));
+    let container = $state(undefined as HTMLElement | undefined);
+    let container_width = $state(0);
     let container_height = $derived(
-        subs === undefined ? undefined : nb_lines * (sub_height + gap) + gap,
+        screen_height - (container?.getBoundingClientRect().top ?? 0),
     );
 
-    export const snapshot: Snapshot<
-        [number, number, YtChan[] | undefined, number | undefined, number]
-    > = {
-        capture: () => [nb_subs, subs_index, subs, container_height, scroll_y],
-        restore: (value) => {
-            nb_subs = value[0];
-            subs_index = value[1];
-            subs = value[2];
-            container_height = value[3];
-            setTimeout(() => {
-                // hideous...
-                scroll_y = value[4];
-            }, 100);
-        },
-    };
+    let gap = 10;
 
-    let running = false;
-    let todo: [number, number] = [0, 0];
+    let vlist: VirtualList<YtChan> | undefined = $state();
 
-    // By-hand virtualization
-    const updateLoop = async () => {
-        let [start, end] = todo;
-        await new R(await commands.getSubs(start, end - start)).match(
-            (data) => {
-                subs = data;
-                subs_index = start;
-                if (todo[0] != start || todo[1] != end) {
-                    return updateLoop();
-                }
-                running = false;
-            },
+    const get_items = async (start: number, size: number) => {
+        return await new R(await commands.getSubs(start, size)).match(
+            async (v) => v as YtChan[] | undefined,
             async (err) => {
-                running = false;
+                let x = vlist!.getName;
                 if (err.kind == "not_found") {
                     error = "Ok something went wrong";
                 } else if (err.err == "not_authenticated") {
@@ -66,64 +40,68 @@
                 } else {
                     error = err.err.api.kind;
                 }
+                return undefined;
             },
         );
     };
-    let updateSubs = (start: number, end: number) => {
-        todo = [start, end];
-        if (!running) {
-            running = true;
-            updateLoop();
-        }
-    };
 
-    $effect(() => {
-        const preload = 1;
-        const y_start = Math.floor(scroll_y / (sub_height + gap));
-        const y_end = Math.ceil(
-            (scroll_y + (screen_height ?? 0)) / (sub_height + gap),
-        );
-        updateSubs(Math.max(0, (y_start - preload) * 2), (y_end + preload) * 2);
-    });
+    export const snapshot: Snapshot<VListSnapContent<YtChan>> = {
+        capture: () => vlist!.capture(),
+        restore: (value) => vlist!.restore(value),
+    };
 </script>
 
-<svelte:window bind:scrollY={scroll_y} bind:innerHeight={screen_height} />
+<svelte:window bind:innerHeight={screen_height} />
+
 <div>
     <header>
         <h1>Subscriptions</h1>
     </header>
     <main
         class="container"
-        style:height={container_height === undefined
-            ? "unset"
-            : `${container_height}px`}
-        bind:clientWidth={container_width}
+        // bind:offsetHeight={container_height}
+        bind:offsetWidth={container_width}
+        style:height="{container_height}px"
+        bind:this={container}
     >
         <!-- golden_subscription is an invisible element to know the size of a subscription -->
         <div
-            id="golden_subscription"
+            class="golden_subscription"
             bind:clientHeight={sub_height}
             bind:clientWidth={sub_width}
         ></div>
-        {#if subs !== undefined}
-            {#each subs as sub, i}
+
+        {#if error === undefined}
+            {#snippet loading_snip()}
+                <p>Loading...</p>
+            {/snippet}
+            {#snippet item_snip(pos: { x: number; y: number }, item: YtChan)}
                 <a
-                    href="/yt/chan/{sub.chan_id}"
+                    href="/yt/chan/{item.chan_id}"
                     class="subscription"
-                    style:top="{Math.floor((i + subs_index) / 2) *
-                        (sub_height + gap)}px"
-                    style:left="{((i + subs_index) % 2) *
-                        (container_width / 2) +
-                        left_margin}px"
+                    style:top="{pos.y}px"
+                    style:left="{pos.x}px"
                 >
-                    <img src={sub.thumbnail} alt="{sub.title} thumbnail" />
-                    <p>{sub.title}</p>
+                    <img src={item.thumbnail} alt="{item.title} thumbnail" />
+                    <p>{item.title}</p>
                 </a>
-            {/each}
-        {:else if error !== undefined}
-            <p class="error">Error: {error}</p>
+            {/snippet}
+            <VirtualList
+                bind:this={vlist}
+                {get_items}
+                nb_items={nb_subs}
+                {loading_snip}
+                {item_snip}
+                item_size={{ width: sub_width, height: sub_height }}
+                gap={{ x: gap, y: gap }}
+                available_area={{
+                    height: container_height,
+                    width: container_width,
+                }}
+                scrolled={container}
+            />
         {:else}
-            <p>Loading...</p>
+            <p class="error">Error: {error}</p>
         {/if}
     </main>
 </div>
@@ -131,6 +109,8 @@
 <style>
     .container {
         position: relative;
+        overflow: scroll;
+        margin-bottom: 0;
     }
 
     .error {
@@ -138,7 +118,7 @@
     }
 
     .subscription,
-    #golden_subscription {
+    .golden_subscription {
         color: unset;
         text-decoration: unset;
         --height: min(10vw, 10vh);
@@ -163,7 +143,7 @@
             max-height: var(--height);
         }
     }
-    #golden_subscription {
+    .golden_subscription {
         position: absolute !important;
         visibility: hidden !important;
     }

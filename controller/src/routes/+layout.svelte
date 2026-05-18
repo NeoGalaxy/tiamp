@@ -26,6 +26,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-text-size-adjust: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
   }
 
   :global(header) {
@@ -69,6 +71,7 @@
     --side-margin: 17px;
     --bottom-margin: 30px;
     font-weight: var(--text-weight);
+    overflow-x: hidden;
   }
 
   :global(.th-light) {
