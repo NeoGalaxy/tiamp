@@ -1,32 +1,16 @@
 use specta_typescript::Typescript;
-use tauri::Manager;
+use tauri::{Manager, async_runtime::spawn};
 use tauri_specta::{collect_commands, collect_events};
 
 use crate::{
     app::AppState,
     frontend::{commands, events::ChangeVidEvent},
+    tiamp_server::Player,
 };
 
+mod app;
 mod frontend;
-mod app {
-    use tauri::AppHandle;
-
-    use crate::frontend::events::ChangeVidEvent;
-
-    #[derive(Default)]
-    pub struct AppState {}
-
-    impl AppState {
-        pub fn start(&self, handle: &AppHandle) {
-            println!("Running");
-            ChangeVidEvent::Youtube {
-                code: "lUCXQC0PdaY".to_owned(),
-            }
-            .send(handle);
-            println!("Sent change vid");
-        }
-    }
-}
+mod tiamp_server;
 
 pub fn build_types() {
     let builder = tauri_specta::Builder::<tauri::Wry>::new()
@@ -52,8 +36,10 @@ pub fn run() {
 
     app.manage(AppState::default());
 
-    app.run(|_app, event| match event {
-        tauri::RunEvent::Ready => {}
+    app.run(|app, event| match event {
+        tauri::RunEvent::Ready => {
+            spawn(Player::new(app.clone()).run("[::]:50051".parse().unwrap()));
+        }
         tauri::RunEvent::WindowEvent { .. } => (),
         tauri::RunEvent::WebviewEvent { .. } => (),
         tauri::RunEvent::MainEventsCleared => (),

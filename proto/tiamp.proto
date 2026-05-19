@@ -1,0 +1,67 @@
+syntax = "proto3";
+package tiamp;
+
+service YtPlayer {
+    rpc PlayVideo (YtVideoRequest) returns (Empty);
+}
+
+service Player {
+    rpc Details (Empty) returns (VideoDetails);
+    rpc Status (Empty) returns (VideoStatus);
+
+    rpc ControlVideo (VideoControl) returns (Empty);
+    rpc ConnectUpdates (UpdateSubscription) returns (Empty);
+}
+
+service Controller {
+    rpc Update (VideoStatus) returns (Empty);
+}
+
+message YtVideoRequest {
+    string video_id = 1;
+}
+
+message Empty {}
+
+message RequestStatus {
+    bool success = 1;
+}
+
+message VideoControl {
+    oneof kind {
+        Playing playing = 1;
+        Timing timing = 2;
+    }
+}
+
+enum Playing {
+  PS_PLAY = 0;
+  PS_STOP = 1;
+}
+
+message Timing {
+    double time = 1;
+    TimeDirection dir = 2;
+}
+
+enum TimeDirection {
+    TD_FROM_START = 0;
+    TD_FORWARD = 1;
+    TD_BACKWARDS = 2;
+    TD_FROM_END = 3;
+}
+
+message UpdateSubscription {
+    bool subscribe = 1; // False = unsubscribe
+    uint32 port = 2;
+}
+
+message VideoDetails {
+    VideoStatus status = 1;
+    string yt_id = 2;
+}
+
+message VideoStatus {
+    double time = 1;
+    Playing playing = 2;
+}

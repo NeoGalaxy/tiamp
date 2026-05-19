@@ -5,6 +5,7 @@ use tokio::time::Instant;
 use crate::{
     app::{
         login::LoginState,
+        requests::grpc::TiampClient,
         store::channels::{ChannelsStore, Video, YtChan},
     },
     frontend::types::{CommandError, CurrentState},
@@ -91,4 +92,16 @@ pub async fn get_chan_videos(
         .get_chan_vids(chan_id, start_index as usize, size as usize)
         .await
         .ok_or(CommandError::NotFound)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn play_video(
+    tiamp_client: tauri::State<'_, TiampClient>,
+    video_id: String,
+) -> Result<(), CommandError> {
+    Ok(tiamp_client
+        .play_yt_video(video_id)
+        .await
+        .map_err(|e| CommandError::Other { err: e })?)
 }

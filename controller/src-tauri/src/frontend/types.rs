@@ -15,7 +15,7 @@ pub enum CurrentState {
 pub enum CommandError {
     NotFound,
     Request { err: RequestError },
-    // Other { err: String },
+    Other { err: String },
 }
 
 impl From<RequestError> for CommandError {

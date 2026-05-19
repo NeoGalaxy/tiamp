@@ -12,7 +12,8 @@
   "app": {
     "windows": [
       {
-        "title": "tiamp",
+        "title": "Tiamp - Media Player",
+        "fullscreen": true,
         "width": 800,
         "height": 600
       }

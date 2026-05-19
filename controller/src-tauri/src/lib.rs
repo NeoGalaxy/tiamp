@@ -1,9 +1,14 @@
 use crate::{
-    app::{login::LoginState, requests::ReqClient, store::channels::ChannelsStore},
+    app::{
+        login::LoginState,
+        requests::{ReqClient, grpc::TiampClient},
+        store::channels::ChannelsStore,
+    },
     frontend::{commands, events},
 };
 use log::LevelFilter;
 use specta_typescript::Typescript;
+use tauri::{Manager, async_runtime::spawn};
 use tauri_specta::{collect_commands, collect_events};
 
 mod app;
@@ -20,6 +25,7 @@ pub fn build_types() {
             commands::get_nb_subs,
             commands::get_chan_details,
             commands::get_chan_videos,
+            commands::play_video,
         ])
         .events(collect_events![events::RenewTokenEvent]);
 
@@ -47,11 +53,6 @@ pub fn run() {
     let sub_store = ChannelsStore::new(login.clone(), client.clone());
 
     let app = tauri::Builder::default()
-        // .plugin(
-        //     tauri_plugin_log::Builder::new()
-        //         .level(tauri_plugin_log::log::LevelFilter::Info)
-        //         .build(),
-        // )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_google_auth::init())
         .invoke_handler(tauri::generate_handler![
@@ -62,6 +63,7 @@ pub fn run() {
             commands::get_nb_subs,
             commands::get_chan_details,
             commands::get_chan_videos,
+            commands::play_video,
         ])
         .manage(login)
         .manage(client)
@@ -69,9 +71,13 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|_app, event| match event {
+    app.run(|app, event| match event {
         tauri::RunEvent::Ready => {
-            // spawn(login());
+            let app = app.clone();
+            spawn(async move {
+                let client = TiampClient::new("http://192.168.1.75:50051").await;
+                app.manage(client);
+            });
         }
         tauri::RunEvent::WindowEvent { .. } => (),
         tauri::RunEvent::WebviewEvent { .. } => (),

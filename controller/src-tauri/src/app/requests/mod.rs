@@ -1,5 +1,6 @@
 use crate::app::requests::yt::YtClient;
 
+pub mod grpc;
 pub mod yt;
 
 #[derive(Debug, Clone)]

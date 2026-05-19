@@ -34,7 +34,7 @@
             }
             shift = new_shift;
         }
-    }, 25);
+    }, 4000);
 
     let channel: YtChan | null = $state(null);
     let resolver: (val: YtChan) => void = (_) => {
@@ -72,21 +72,13 @@
     // virtual list
 
     let screen_height = $state(0);
-    let vlist: VirtualList<Video> | undefined = $state();
     let img_width = $state(1);
     let img_height = $state(1);
     let container = $state(undefined as HTMLElement | undefined);
     let container_width = $state(0);
-    // let container_height = $derived(
-    //     screen_height - (container?.getBoundingClientRect().top ?? 0),
-    // );
     let container_height = $state(0);
-    setInterval(() => {
-        container_height =
-            screen_height - (container?.getBoundingClientRect().top ?? 0);
-    }, 100);
 
-    let gap = $derived((container_width - 2 * img_width) / 4);
+    let gap = $derived(img_width / 10);
 
     const get_items = async (start: number, size: number) => {
         console.log("await");
@@ -106,10 +98,18 @@
             },
         );
     };
+
+    let scrolling = $state(false);
+    $effect(() => {
+        container?.addEventListener("scroll", (_) => {
+            let scroll_y = container!.scrollTop;
+            scrolling = scroll_y > 20;
+        });
+    });
 </script>
 
 <svelte:window bind:innerHeight={screen_height} />
-<header>
+<header class:small={scrolling}>
     <img
         src={channel == null ? "" : channel.thumbnail}
         alt="Channel thumbnail"
@@ -118,23 +118,21 @@
         <h1 bind:clientWidth={title_width} style:right="{shift}px">
             {channel == null ? "Loading..." : channel.title}
         </h1>
-        <p>{channel == null ? "@~~~~~~~" : channel.details!.url_tag}</p>
+        <p>{channel == null ? "@~~~~~~~" : channel.details?.url_tag}</p>
         <p>
-            {channel == null
-                ? "????"
-                : readable(
-                      Number.parseInt(channel.details!.stats?.subscriberCount!),
-                  )}
-            subs - {channel == null
-                ? "???"
-                : readable(
-                      Number.parseInt(channel.details!.stats?.videoCount!),
-                  )}
+            {channel?.details?.stats?.subscriberCount != undefined
+                ? readable(
+                      Number.parseInt(channel.details.stats.subscriberCount),
+                  )
+                : "????"}
+            subs - {channel?.details?.stats?.subscriberCount != undefined
+                ? readable(Number.parseInt(channel.details.stats.videoCount))
+                : "???"}
             videos
         </p>
     </div>
 </header>
-<aside class="description">
+<aside class="description" class:small={scrolling}>
     {#if channel == null}
         <p>Loading...</p>
     {:else}
@@ -143,10 +141,11 @@
         {/each}
     {/if}
 </aside>
+<div class="space"></div>
 <main
     class="container"
     bind:offsetWidth={container_width}
-    style:height="{container_height}px"
+    bind:offsetHeight={container_height}
     bind:this={container}
     style:padding="0 {gap / 2}px"
 >
@@ -164,18 +163,20 @@
         <p>Loading...</p>
     {/snippet}
     {#snippet item_snip(pos: { x: number; y: number }, item: Video)}
-        <a
-            href="/yt/chan/{item.id}"
+        <button
+            type="button"
             class="video"
             style:top="{pos.y}px"
             style:left="{pos.x}px"
+            onclick={() => {
+                console.log(commands.playVideo(item.id));
+            }}
         >
             <img src={item.thumbnail} alt="{item.title} thumbnail" />
             <p>{item.title}</p>
-        </a>
+        </button>
     {/snippet}
     <VirtualList
-        bind:this={vlist}
         {get_items}
         {loading_snip}
         {item_snip}
@@ -187,12 +188,22 @@
 </main>
 
 <style>
+    :global(body) {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
     header {
         display: flex;
         align-items: stretch;
         justify-content: flex-start;
         gap: 1em;
         height: 7em;
+        margin: 0;
+        transition: height 0.2s;
+        &.small {
+            height: 3em;
+        }
         img {
             flex: 0 0;
             border-radius: 100%;
@@ -202,7 +213,7 @@
             flex: 1;
             display: flex;
             flex-direction: column;
-            justify-content: center;
+            justify-content: flex-start;
             align-items: flex-start;
             overflow: hidden;
             h1 {
@@ -214,18 +225,32 @@
                 font-weight: 400;
             }
         }
-        margin: 0;
     }
 
     aside.description {
         background-color: var(--colored-side-bg);
         padding: 0.5em 1.2em;
         border-radius: 0 0 1.2em 1.2em;
+        max-height: 2.3em;
+        overflow: hidden;
+        transition:
+            max-height 0.2s,
+            padding 0.2s;
+        &.small {
+            max-height: 0em;
+            padding: 0;
+        }
     }
 
     .container {
         overflow: scroll;
         margin-bottom: 0;
+        flex: 1;
+        &::before {
+            visibility: hidden !important;
+            content: "This is a custom padding :D";
+            font-size: 1em; /* the height of the custom padding */
+        }
     }
 
     .golden {
@@ -239,16 +264,24 @@
         text-decoration: unset;
         display: flex;
         flex-direction: column;
-        justify-content: center;
+        justify-content: flex-start;
         position: absolute;
+        background-color: unset;
+        border: unset;
+        padding: 0;
+        border-radius: 0.3em;
+        overflow: hidden;
+        border: solid var(--main-side-fg) 1px;
 
-        width: 40vw;
-        height: 20vh;
+        --width: min(40vw, 40vh);
+        width: var(--width);
+        height: var(--width);
         img {
-            max-height: 15vh;
-            max-width: 40vh;
+            width: calc(var(--width) - 2px);
+            border-radius: 0.3em;
         }
         p {
+            padding: 0.3em;
             flex: 1;
             text-align: center;
         }

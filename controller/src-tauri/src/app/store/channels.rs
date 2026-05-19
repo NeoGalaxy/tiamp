@@ -269,25 +269,28 @@ async fn fetch_subs_to(
 
     if !to_update.is_empty() {
         log::trace!("have to update: {to_update:?}");
-        let mut page = None;
-        loop {
-            match client
-                .get_subs_details(&access_token, &to_update, page.as_deref())
-                .await
-            {
-                Ok(details) => {
-                    log::trace!("successful update: {details:?}");
-                    page = details.next_page_token;
-                    update_subs(&mut sub_list.subs, &details.items);
-                    update_chans(&mut sub_list.all_chans, details.items);
-                }
-                Err(err) => {
-                    log::error!("Update subs error: {err:?}");
+        for section in to_update.chunks(20) {
+            let mut page = None;
+            loop {
+                match client
+                    .get_subs_details(&access_token, section, page.as_deref())
+                    .await
+                {
+                    Ok(details) => {
+                        log::trace!("successful update: {details:?}");
+                        page = details.next_page_token;
+                        update_subs(&mut sub_list.subs, &details.items);
+                        update_chans(&mut sub_list.all_chans, details.items);
+                    }
+                    Err(err) => {
+                        log::error!("Update subs error: {err:?}");
+                        log::info!("params were {{ to_update: page: {page:?}, {to_update:?} }}");
+                        break;
+                    }
+                };
+                if page.is_none() {
                     break;
                 }
-            };
-            if page.is_none() {
-                break;
             }
         }
     }
@@ -306,24 +309,26 @@ async fn load_details(
         return;
     };
 
-    let mut page = None;
-    loop {
-        match client
-            .get_chans_details(&access_token, ids, page.as_deref())
-            .await
-        {
-            Ok(details) => {
-                log::trace!("successful update: {details:?}");
-                page = details.next_page_token;
-                update_chans_details(&mut sub_list.all_chans, details.items);
-            }
-            Err(err) => {
-                log::error!("Load chan details error: {err:?}");
+    for section in ids.chunks(20) {
+        let mut page = None;
+        loop {
+            match client
+                .get_chans_details(&access_token, section, page.as_deref())
+                .await
+            {
+                Ok(details) => {
+                    log::trace!("successful update: {details:?}");
+                    page = details.next_page_token;
+                    update_chans_details(&mut sub_list.all_chans, details.items);
+                }
+                Err(err) => {
+                    log::error!("Load chan details error: {err:?}");
+                    break;
+                }
+            };
+            if page.is_none() {
                 break;
             }
-        };
-        if page.is_none() {
-            break;
         }
     }
 }
@@ -405,7 +410,7 @@ async fn fetch_chan_vids_to(
                     .or(vid.snippet.thumbnails.default)
                     .map(|t| t.url);
                 Video {
-                    id: vid.id,
+                    id: vid.snippet.resource_id.video_id,
                     thumbnail: thumbnail,
                     title: vid.snippet.title,
                     description: vid.snippet.description,

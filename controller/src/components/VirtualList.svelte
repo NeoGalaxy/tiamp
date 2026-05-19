@@ -1,6 +1,5 @@
 <script module>
     export type SnapContent<T> = {
-        //nb_items: number,
         start: number;
         buff: T[] | undefined;
         height: number | undefined;
@@ -30,12 +29,12 @@
         scrolled: HTMLElement;
     } = $props();
 
-    $inspect(item_size).with((kind, v) => console.log("item_size:", kind, v));
-    $inspect(gap).with((kind, v) => console.log("gap:", kind, v));
+    // $inspect(item_size).with((kind, v) => console.log("item_size:", kind, v));
+    // $inspect(gap).with((kind, v) => console.log("gap:", kind, v));
 
-    $inspect(available_area).with((kind, v) =>
-        console.log("available_area:", kind, v),
-    );
+    // $inspect(available_area).with((kind, v) =>
+    //     console.log("available_area:", kind, v),
+    // );
 
     let scroll_y = $state(0);
     $effect(() => {
@@ -43,7 +42,7 @@
             scroll_y = scrolled.scrollTop;
         });
     });
-    $inspect(scroll_y).with((t, val) => console.log("scroll:", t, val));
+    // $inspect(scroll_y).with((t, val) => console.log("scroll:", t, val));
 
     let first_item_displayed = $state(0);
     let items_buffer = $state(undefined as T[] | undefined);
@@ -51,9 +50,9 @@
     let nb_per_line = $derived(
         Math.floor(available_area.width / (item_size.width + gap.x)),
     );
-    $inspect(nb_per_line).with((kind, v) =>
-        console.log("nb_per_line:", kind, v),
-    );
+    // $inspect(nb_per_line).with((kind, v) =>
+    //     console.log("nb_per_line:", kind, v),
+    // );
     let nb_lines = $derived(
         nb_items ? Math.ceil(nb_items / nb_per_line) : undefined,
     );
@@ -85,7 +84,6 @@
         getting = false;
     };
     let updateSubs = (start: number, end: number) => {
-        console.log("update: ", start, end);
         todo = [start, end];
         if (getting) {
             // An update is already running, let's not create another yet
@@ -124,8 +122,9 @@
         items_buffer = value.buff;
         container_height = value.height;
         setTimeout(() => {
-            // hideous...
+            scrolled.scrollTop = value.scroll;
             scroll_y = value.scroll;
+            // hideous...
         }, 100);
     };
 </script>
