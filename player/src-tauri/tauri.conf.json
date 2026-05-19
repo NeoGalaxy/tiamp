@@ -13,7 +13,7 @@
     "windows": [
       {
         "title": "Tiamp - Media Player",
-        "fullscreen": true,
+        "fullscreen": false,
         "width": 800,
         "height": 600
       }

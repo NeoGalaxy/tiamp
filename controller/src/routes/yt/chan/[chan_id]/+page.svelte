@@ -169,7 +169,10 @@
             style:top="{pos.y}px"
             style:left="{pos.x}px"
             onclick={() => {
-                console.log(commands.playVideo(item.id));
+                commands
+                    .playVideo(item.id)
+                    .then(console.log)
+                    .catch(console.error);
             }}
         >
             <img src={item.thumbnail} alt="{item.title} thumbnail" />

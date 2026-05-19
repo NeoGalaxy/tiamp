@@ -15,7 +15,9 @@
       }
     });
 
-    commands.ready();
+    setTimeout(() => {
+      vid_src = "youtube/" + "lUCXQC0PdaY";
+    }, 500);
   });
 </script>
 

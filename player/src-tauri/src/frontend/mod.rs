@@ -1,15 +1,32 @@
 pub mod events;
 
 pub mod commands {
-    use tauri::AppHandle;
+    use crate::{
+        app::{PlayerState, PlayingResource},
+        frontend::events::ChangeVidEvent,
+    };
 
-    use crate::app::AppState;
-
-    // remember to call `.manage(MyState::default())`
     #[tauri::command]
     #[specta::specta]
-    pub async fn ready(app: tauri::State<'_, AppState>, handle: AppHandle) -> Result<(), String> {
-        app.start(&handle);
+    pub async fn update_playing(
+        app: tauri::State<'_, PlayerState>,
+        resource: ChangeVidEvent,
+        length: f64,
+    ) -> Result<(), String> {
+        app.update_playing(
+            Some(match resource {
+                ChangeVidEvent::Youtube { code } => PlayingResource::Yt(code),
+            }),
+            length,
+        )
+        .await;
+        Ok(())
+    }
+
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn finish_playing(app: tauri::State<'_, PlayerState>) -> Result<(), String> {
+        app.update_playing(None, 100.0).await;
         Ok(())
     }
 }

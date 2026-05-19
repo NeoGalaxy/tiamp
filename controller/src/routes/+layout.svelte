@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Player from "../components/Player.svelte";
+
   let { children } = $props();
 
   const currTheme = "th-deep";
@@ -12,6 +14,7 @@
 
 <svelte:body bind:this={body} />
 {@render children?.()}
+<Player />
 
 <style>
   :root {
@@ -100,6 +103,9 @@
     --colored-bg: #4279a1;
     --colored-side-bg: #30546d;
     --colored-bg-tx: #ffffff;
+
+    --rev-tx: var(--main-bg);
+    --rev-bg: var(--secondary-tx);
 
     --red-tx: #ff3a00;
     --orange-tx: #ffaa30;

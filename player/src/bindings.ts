@@ -5,7 +5,8 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	ready: () => typedError<null, string>(__TAURI_INVOKE("ready")),
+	updatePlaying: (resource: ChangeVidEvent, length: number | null) => typedError<null, string>(__TAURI_INVOKE("update_playing", { resource, length })),
+	finishPlaying: () => typedError<null, string>(__TAURI_INVOKE("finish_playing")),
 };
 
 /** Events */

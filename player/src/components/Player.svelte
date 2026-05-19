@@ -1,18 +1,76 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { MediaRemoteControl } from "vidstack";
+  import { MediaRemoteControl, type MediaDurationChangeEvent } from "vidstack";
   import type { MediaPlayerElement } from "vidstack/elements";
   import "vidstack/bundle";
+  import { commands } from "../bindings";
+  import { emit } from "@tauri-apps/api/event";
 
   let { vid_src = "", vid_title = "" } = $props();
-
   let player: MediaPlayerElement | undefined = $state();
-  // $effect(() => {
-  //   if (player != undefined) {
-  //     player.enterFullscreen();
-  //   }
-  // });
-  $inspect(player);
+
+  let notifier: number | undefined = undefined;
+
+  $effect(() => {
+    if (vid_src == "") {
+      commands.finishPlaying();
+      if (notifier !== undefined) {
+        clearInterval(notifier);
+        notifier = undefined;
+      }
+    }
+    if (player != undefined) {
+      console.log("play", vid_src);
+      commands.updatePlaying(
+        { kind: "youtube", code: vid_src },
+        player?.state.duration,
+      );
+    }
+  });
+  // TODO: use source & source-change
+  $effect(() => {
+    if (!player) {
+      commands.finishPlaying();
+      if (notifier !== undefined) {
+        clearInterval(notifier);
+        notifier = undefined;
+      }
+      return;
+    }
+    if (notifier === undefined) {
+      notifier = setInterval(() => {
+        emit("progress", player?.state.currentTime);
+        console.log("prog", player?.state.currentTime.toString());
+      }, 200);
+    }
+
+    player.addEventListener("duration-change", (_) => {
+      console.log("play", vid_src);
+      commands.updatePlaying(
+        { kind: "youtube", code: vid_src },
+        player?.state.duration ?? 12.34,
+      );
+    });
+    player.addEventListener("pause", (_) => {
+      console.log("pause");
+      emit("pause", "");
+      emit("progress", player?.state.currentTime);
+      if (notifier !== undefined) {
+        clearInterval(notifier);
+        notifier = undefined;
+      }
+    });
+    player.addEventListener("play", (_) => {
+      console.log("play");
+      emit("play", "");
+      if (notifier === undefined) {
+        notifier = setInterval(() => {
+          emit("progress", player?.state.currentTime);
+          console.log("prog", player?.state.currentTime.toString());
+        }, 200);
+      }
+    });
+  });
 </script>
 
 <div class="container">

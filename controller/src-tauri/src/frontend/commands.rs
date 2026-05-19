@@ -5,7 +5,7 @@ use tokio::time::Instant;
 use crate::{
     app::{
         login::LoginState,
-        requests::grpc::TiampClient,
+        requests::grpc::{TiampClient, TiampConnectionError, VideoDetails, VideoStatus},
         store::channels::{ChannelsStore, Video, YtChan},
     },
     frontend::types::{CommandError, CurrentState},
@@ -99,9 +99,50 @@ pub async fn get_chan_videos(
 pub async fn play_video(
     tiamp_client: tauri::State<'_, TiampClient>,
     video_id: String,
-) -> Result<(), CommandError> {
-    Ok(tiamp_client
-        .play_yt_video(video_id)
-        .await
-        .map_err(|e| CommandError::Other { err: e })?)
+) -> Result<(), TiampConnectionError> {
+    log::debug!("Play video cmd: '{video_id}'");
+    Ok(tiamp_client.play_yt_video(video_id).await?)
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn get_details(
+    tiamp_client: tauri::State<'_, TiampClient>,
+) -> Result<VideoDetails, TiampConnectionError> {
+    Ok(tiamp_client.get_details().await?)
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn get_status(
+    tiamp_client: tauri::State<'_, TiampClient>,
+) -> Result<VideoStatus, TiampConnectionError> {
+    Ok(tiamp_client.get_status().await?)
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn set_play(
+    tiamp_client: tauri::State<'_, TiampClient>,
+) -> Result<(), TiampConnectionError> {
+    Ok(tiamp_client.set_play().await?)
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn set_pause(
+    tiamp_client: tauri::State<'_, TiampClient>,
+) -> Result<(), TiampConnectionError> {
+    Ok(tiamp_client.set_pause().await?)
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn seek(
+    tiamp_client: tauri::State<'_, TiampClient>,
+    pos: f64,
+) -> Result<(), TiampConnectionError> {
+    Ok(tiamp_client.seek(pos).await?)
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn connect_updates(
+    tiamp_client: tauri::State<'_, TiampClient>,
+) -> Result<(), TiampConnectionError> {
+    Ok(tiamp_client.connect_updates().await?)
 }

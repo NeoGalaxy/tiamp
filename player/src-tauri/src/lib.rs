@@ -3,9 +3,9 @@ use tauri::{Manager, async_runtime::spawn};
 use tauri_specta::{collect_commands, collect_events};
 
 use crate::{
-    app::AppState,
+    app::PlayerState,
     frontend::{commands, events::ChangeVidEvent},
-    tiamp_server::Player,
+    tiamp_server::MyPlayer,
 };
 
 mod app;
@@ -15,7 +15,10 @@ mod tiamp_server;
 pub fn build_types() {
     let builder = tauri_specta::Builder::<tauri::Wry>::new()
         // Then register them (separated by a comma)
-        .commands(collect_commands![commands::ready])
+        .commands(collect_commands![
+            commands::update_playing,
+            commands::finish_playing
+        ])
         .events(collect_events![ChangeVidEvent]);
 
     #[cfg(debug_assertions)]
@@ -28,17 +31,23 @@ pub fn build_types() {
 pub fn run() {
     build_types();
 
+    let state = PlayerState::default();
+
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![commands::ready])
+        .invoke_handler(tauri::generate_handler![
+            commands::update_playing,
+            commands::finish_playing
+        ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.manage(AppState::default());
+    app.manage(state.clone());
 
-    app.run(|app, event| match event {
+    app.run(move |app, event| match event {
         tauri::RunEvent::Ready => {
-            spawn(Player::new(app.clone()).run("[::]:50051".parse().unwrap()));
+            state.add_listeners(app);
+            spawn(MyPlayer::new(app.clone(), state.clone()).run("[::]:50051".parse().unwrap()));
         }
         tauri::RunEvent::WindowEvent { .. } => (),
         tauri::RunEvent::WebviewEvent { .. } => (),

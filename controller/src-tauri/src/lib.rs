@@ -26,6 +26,12 @@ pub fn build_types() {
             commands::get_chan_details,
             commands::get_chan_videos,
             commands::play_video,
+            commands::get_details,
+            commands::get_status,
+            commands::set_play,
+            commands::set_pause,
+            commands::seek,
+            commands::connect_updates,
         ])
         .events(collect_events![events::RenewTokenEvent]);
 
@@ -64,6 +70,12 @@ pub fn run() {
             commands::get_chan_details,
             commands::get_chan_videos,
             commands::play_video,
+            commands::get_details,
+            commands::get_status,
+            commands::set_play,
+            commands::set_pause,
+            commands::seek,
+            commands::connect_updates,
         ])
         .manage(login)
         .manage(client)
