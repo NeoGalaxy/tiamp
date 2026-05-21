@@ -1,30 +1,32 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { MediaRemoteControl, type MediaDurationChangeEvent } from "vidstack";
   import type { MediaPlayerElement } from "vidstack/elements";
   import "vidstack/bundle";
-  import { commands } from "../bindings";
+  import { commands, type ChangeVidEvent } from "../bindings";
   import { emit } from "@tauri-apps/api/event";
+  import listers from "$lib/listers";
 
-  let { vid_src = "", vid_title = "" } = $props();
+  let {
+    vid_src = undefined,
+    vid_title = "",
+  }: {
+    vid_src: ChangeVidEvent | undefined;
+    vid_title: string;
+  } = $props();
   let player: MediaPlayerElement | undefined = $state();
 
   let notifier: number | undefined = undefined;
 
   $effect(() => {
-    if (vid_src == "") {
+    if (vid_src === undefined) {
       commands.finishPlaying();
       if (notifier !== undefined) {
         clearInterval(notifier);
         notifier = undefined;
       }
-    }
-    if (player != undefined) {
+    } else if (player !== undefined) {
       console.log("play", vid_src);
-      commands.updatePlaying(
-        { kind: "youtube", code: vid_src },
-        player?.state.duration,
-      );
+      player.enterFullscreen();
+      commands.updatePlaying(vid_src, player.state.duration);
     }
   });
   // TODO: use source & source-change
@@ -45,11 +47,10 @@
     }
 
     player.addEventListener("duration-change", (_) => {
-      console.log("play", vid_src);
-      commands.updatePlaying(
-        { kind: "youtube", code: vid_src },
-        player?.state.duration ?? 12.34,
-      );
+      if (vid_src !== undefined) {
+        console.log("play", vid_src);
+        commands.updatePlaying(vid_src, player?.state.duration ?? 12.34);
+      }
     });
     player.addEventListener("pause", (_) => {
       console.log("pause");
@@ -71,11 +72,49 @@
       }
     });
   });
+
+  listers.setPlaying((event) => {
+    if (player !== undefined) {
+      player.paused = event.payload === "pause";
+    }
+  });
+  listers.seek((event) => {
+    if (player !== undefined && event.payload.amount !== null) {
+      switch (event.payload.kind) {
+        case "percent":
+          player.currentTime =
+            (player.state.duration * event.payload.amount) / 100;
+          break;
+        case "forwards":
+          player.currentTime = player.state.currentTime + event.payload.amount;
+          break;
+        case "backwards":
+          player.currentTime = player.state.currentTime - event.payload.amount;
+          break;
+        case "from_start":
+          player.currentTime = event.payload.amount;
+          break;
+        case "from_end":
+          player.currentTime = player.state.duration - event.payload.amount;
+          break;
+        default:
+          let _: never = event.payload; // Check exhaustivity
+      }
+    }
+  });
+
+  let title_from_event = (e: ChangeVidEvent) => e.code;
+  let src_from_event = (e: ChangeVidEvent) => "youtube/" + e.code;
 </script>
 
 <div class="container">
-  {#if vid_src != ""}
-    <media-player bind:this={player} title={vid_src} src={vid_src} autoplay>
+  {#if vid_src !== undefined}
+    <media-player
+      bind:this={player}
+      title={title_from_event(vid_src)}
+      src={src_from_event(vid_src)}
+      autoplay
+    >
       <media-provider></media-provider>
       <media-video-layout></media-video-layout>
     </media-player>

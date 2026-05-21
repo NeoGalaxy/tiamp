@@ -32,7 +32,6 @@
     const get_items = async (start: number, size: number) => {
         return await new R(await commands.getSubs(start, size)).match(
             async (v) => {
-                console.log(v);
                 return v as YtChan[] | undefined;
             },
             async (err) => {

@@ -36,9 +36,20 @@ pub struct Video {
     description: String,
 }
 
+impl Video {
+    pub fn dummy() -> Self {
+        Video {
+            id: "".to_owned(),
+            thumbnail: Some("#".to_owned()),
+            title: "<Load error>".to_owned(),
+            description: "...".to_owned(),
+        }
+    }
+}
+
 pub struct YtChanVids {
     next_token: Option<String>,
-    vids: Vec<Video>,
+    vids: Vec<VideoId>,
     nb_vids: Option<usize>,
     etag: Option<String>,
 }
@@ -48,6 +59,7 @@ pub struct ChannelsStore {
     client: ReqClient,
     subs_chans: Mutex<SubsAndChans>,
     chans_vids: Mutex<HashMap<YtPlaylistId, YtChanVids>>,
+    vids_details: Mutex<HashMap<VideoId, Video>>,
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
@@ -80,6 +92,18 @@ impl Borrow<String> for YtPlaylistId {
     }
 }
 impl Borrow<str> for YtPlaylistId {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+#[derive(Debug, Clone, Hash, PartialEq, Eq)]
+pub struct VideoId(String);
+impl Borrow<String> for VideoId {
+    fn borrow(&self) -> &String {
+        &self.0
+    }
+}
+impl Borrow<str> for VideoId {
     fn borrow(&self) -> &str {
         &self.0
     }
@@ -337,7 +361,8 @@ async fn fetch_chan_vids_to(
     start: usize,
     size: usize,
     playlist_id: &str,
-    vid_list: &mut HashMap<YtPlaylistId, YtChanVids>,
+    playlist_list: &mut HashMap<YtPlaylistId, YtChanVids>,
+    video_list: &mut HashMap<VideoId, Video>,
     login: &LoginState,
     client: &ReqClient,
 ) {
@@ -349,7 +374,7 @@ async fn fetch_chan_vids_to(
     };
     log::trace!("access token obtained");
 
-    let user_vid_list = vid_list
+    let user_vid_list = playlist_list
         .entry(YtPlaylistId(playlist_id.to_owned()))
         .or_insert(YtChanVids {
             next_token: None,
@@ -397,25 +422,31 @@ async fn fetch_chan_vids_to(
 
         log::trace!("Updating list");
         // update the list
-        user_vid_list
-            .vids
-            .extend(call_result.items.into_iter().map(|vid| {
-                let thumbnail = vid
-                    .snippet
-                    .thumbnails
-                    .standard
-                    .or(vid.snippet.thumbnails.high)
-                    .or(vid.snippet.thumbnails.maxres)
-                    .or(vid.snippet.thumbnails.medium)
-                    .or(vid.snippet.thumbnails.default)
-                    .map(|t| t.url);
-                Video {
-                    id: vid.snippet.resource_id.video_id,
-                    thumbnail: thumbnail,
-                    title: vid.snippet.title,
-                    description: vid.snippet.description,
-                }
-            }));
+        user_vid_list.vids.extend(
+            call_result
+                .items
+                .iter()
+                .map(|vid| VideoId(vid.snippet.resource_id.video_id.to_owned())),
+        );
+
+        for vid in call_result.items {
+            let thumbnail = vid
+                .snippet
+                .thumbnails
+                .standard
+                .or(vid.snippet.thumbnails.high)
+                .or(vid.snippet.thumbnails.maxres)
+                .or(vid.snippet.thumbnails.medium)
+                .or(vid.snippet.thumbnails.default)
+                .map(|t| t.url);
+            let video = Video {
+                id: vid.snippet.resource_id.video_id.clone(),
+                thumbnail: thumbnail,
+                title: vid.snippet.title,
+                description: vid.snippet.description,
+            };
+            video_list.insert(VideoId(vid.snippet.resource_id.video_id), video);
+        }
 
         // update the sub list
         user_vid_list.etag = Some(call_result.etag);
@@ -467,6 +498,7 @@ impl ChannelsStore {
                 etag: None,
             }),
             chans_vids: Mutex::new(HashMap::new()),
+            vids_details: Mutex::new(HashMap::new()),
         }
     }
 
@@ -494,19 +526,21 @@ impl ChannelsStore {
             log::debug!("Can't find channel of id {chan_id}");
             return None;
         };
-        let mut vids = self.chans_vids.lock().await;
+        let mut playlists = self.chans_vids.lock().await;
+        let mut videos = self.vids_details.lock().await;
         let playlist_id = &channel.details.as_ref()?.uploads_playlist;
         fetch_chan_vids_to(
             start_index,
             size,
             playlist_id,
-            &mut vids,
+            &mut playlists,
+            &mut videos,
             &self.login,
             &self.client,
         )
         .await;
 
-        let Some(get) = vids.get(playlist_id) else {
+        let Some(get) = playlists.get(playlist_id) else {
             log::debug!("The videos for {chan_id} were not loaded");
             return None;
         };
@@ -515,8 +549,13 @@ impl ChannelsStore {
                 .iter()
                 .skip(start_index)
                 .take(size)
-                .cloned()
+                .map(|id| videos.get(id).cloned().unwrap_or(Video::dummy()))
                 .collect(),
         )
+    }
+
+    pub async fn get_vid_details(&self, vid_id: String) -> Option<Video> {
+        let videos = self.vids_details.lock().await;
+        return videos.get(&vid_id).cloned();
     }
 }

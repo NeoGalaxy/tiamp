@@ -40,6 +40,6 @@ pub enum SeekEvent {
 
 impl SeekEvent {
     pub fn send(&self, app: &AppHandle) {
-        app.emit("set_playing", self).unwrap();
+        app.emit("seek", self).unwrap();
     }
 }

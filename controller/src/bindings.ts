@@ -12,7 +12,14 @@ export const commands = {
 	getNbSubs: () => typedError<number, CommandError>(__TAURI_INVOKE("get_nb_subs")),
 	getChanDetails: (chanId: string) => typedError<YtChan, CommandError>(__TAURI_INVOKE("get_chan_details", { chanId })),
 	getChanVideos: (startIndex: number, size: number, chanId: string) => typedError<Video[], CommandError>(__TAURI_INVOKE("get_chan_videos", { startIndex, size, chanId })),
-	playVideo: (videoId: string) => typedError<null, CommandError>(__TAURI_INVOKE("play_video", { videoId })),
+	getVidDetails: (vidId: string) => typedError<Video, CommandError>(__TAURI_INVOKE("get_vid_details", { vidId })),
+	playVideo: (videoId: string) => typedError<null, TiampConnectionError>(__TAURI_INVOKE("play_video", { videoId })),
+	getDetails: () => typedError<VideoDetails, TiampConnectionError>(__TAURI_INVOKE("get_details")),
+	getStatus: () => typedError<PlayingStatus, TiampConnectionError>(__TAURI_INVOKE("get_status")),
+	setPlay: () => typedError<null, TiampConnectionError>(__TAURI_INVOKE("set_play")),
+	setPause: () => typedError<null, TiampConnectionError>(__TAURI_INVOKE("set_pause")),
+	seekPercent: (pos: number | null) => typedError<null, TiampConnectionError>(__TAURI_INVOKE("seek_percent", { pos })),
+	connectUpdates: () => typedError<null, TiampConnectionError>(__TAURI_INVOKE("connect_updates")),
 };
 
 /** Events */
@@ -34,6 +41,13 @@ export type CommandError = { kind: "not_found" } | { kind: "request"; err: Reque
 
 export type CurrentState = "Unlogged" | "Browsing";
 
+export type PlayingStatus = {
+	time_abs: number | null,
+	time_percent: number | null,
+	time_end: number | null,
+	playing: boolean,
+};
+
 export type RenewTokenEvent = {
 	kind: "RenewTokenEvent",
 	refresh_token: string,
@@ -41,11 +55,18 @@ export type RenewTokenEvent = {
 
 export type RequestError = "not_authenticated" | { api: ApiReqError };
 
+export type TiampConnectionError = { kind: "no_server" } | { kind: "other"; err: string; details: string };
+
 export type Video = {
 	id: string,
 	thumbnail: string | null,
 	title: string,
 	description: string,
+};
+
+export type VideoDetails = {
+	status: PlayingStatus,
+	yt_id: string | null,
 };
 
 export type YtChan = {
@@ -66,32 +87,32 @@ export type YtChanDetails = {
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {
-	try {
-		return { status: "ok", data: await result };
-	} catch (e) {
-		if (e instanceof Error) throw e;
-		return { status: "error", error: e as any };
-	}
+    try {
+        return { status: "ok", data: await result };
+    } catch (e) {
+        if (e instanceof Error) throw e;
+        return { status: "error", error: e as any };
+    }
 }
 
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
 
 function makeEvent<T>(name: string, serialize?: (payload: T) => unknown, deserialize?: (payload: any) => T) {
-	const mapEvent = (cb: __TAURI_EVENT.EventCallback<T>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
-	const mapPayload = (payload: T) => serialize ? serialize(payload) : payload;
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<T>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: T) => serialize ? serialize(payload) : payload;
 
-	const base = {
-		listen: (cb: __TAURI_EVENT.EventCallback<T>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
-		once: (cb: __TAURI_EVENT.EventCallback<T>) => __TAURI_EVENT.once(name, mapEvent(cb)),
-		emit: ((payload: T) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<T>
-	};
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<T>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<T>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: T) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<T>
+    };
 
-	const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
-		listen: (cb: __TAURI_EVENT.EventCallback<T>) => target.listen(name, mapEvent(cb)),
-		once: (cb: __TAURI_EVENT.EventCallback<T>) => target.once(name, mapEvent(cb)),
-		emit: ((payload: T) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<T>
-	});
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<T>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<T>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: T) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<T>
+    });
 
-	return Object.assign(fn, base);
+    return Object.assign(fn, base);
 }
 

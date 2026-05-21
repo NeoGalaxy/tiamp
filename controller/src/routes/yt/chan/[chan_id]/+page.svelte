@@ -8,7 +8,6 @@
 
     let header_width = $state(0);
     let title_width = $state(0);
-    let max_shift = $derived(Math.max(0, title_width + 10 - header_width));
     let shift = $state(0);
     let going_right = true;
     let wait = 0;
@@ -19,6 +18,7 @@
         }
         if (going_right) {
             let new_shift = shift + 0.5;
+            let max_shift = Math.max(0, title_width + 10 - header_width);
             if (new_shift >= max_shift) {
                 new_shift = max_shift;
                 wait = 70;
@@ -81,7 +81,6 @@
     let gap = $derived(img_width / 10);
 
     const get_items = async (start: number, size: number) => {
-        console.log("await");
         return await new R(
             await commands.getChanVideos(
                 start,

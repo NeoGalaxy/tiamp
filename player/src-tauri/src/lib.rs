@@ -4,7 +4,10 @@ use tauri_specta::{collect_commands, collect_events};
 
 use crate::{
     app::PlayerState,
-    frontend::{commands, events::ChangeVidEvent},
+    frontend::{
+        commands,
+        events::{ChangeVidEvent, SeekEvent, SetPlayingEvent},
+    },
     tiamp_server::MyPlayer,
 };
 
@@ -19,7 +22,7 @@ pub fn build_types() {
             commands::update_playing,
             commands::finish_playing
         ])
-        .events(collect_events![ChangeVidEvent]);
+        .events(collect_events![ChangeVidEvent, SetPlayingEvent, SeekEvent]);
 
     #[cfg(debug_assertions)]
     builder

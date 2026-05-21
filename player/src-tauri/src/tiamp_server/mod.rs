@@ -101,6 +101,7 @@ impl Player for MyPlayer {
         match request.into_inner().playing_control_kind {
             None => (),
             Some(PlayingControlKind::Playing(play)) => {
+                println!("->> Got play {play} request");
                 const PS_PLAY: i32 = proto::Playing::PsPlay as i32;
                 const PS_PAUSE: i32 = proto::Playing::PsPause as i32;
                 match play {
@@ -110,6 +111,7 @@ impl Player for MyPlayer {
                 }
             }
             Some(PlayingControlKind::Timing(Timing { time, dir })) => {
+                println!("->> Got timing {dir:?} {time:?} request");
                 const TD_PERCENT: i32 = proto::TimeDirection::TdPercent as i32;
                 const TD_FORWARD: i32 = proto::TimeDirection::TdForward as i32;
                 const TD_BACKWARDS: i32 = proto::TimeDirection::TdBackwards as i32;

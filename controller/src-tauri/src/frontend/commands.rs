@@ -5,7 +5,7 @@ use tokio::time::Instant;
 use crate::{
     app::{
         login::LoginState,
-        requests::grpc::{TiampClient, TiampConnectionError, VideoDetails, VideoStatus},
+        requests::grpc::{PlayingStatus, TiampClient, TiampConnectionError, VideoDetails},
         store::channels::{ChannelsStore, Video, YtChan},
     },
     frontend::types::{CommandError, CurrentState},
@@ -96,6 +96,19 @@ pub async fn get_chan_videos(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn get_vid_details(
+    channels: tauri::State<'_, ChannelsStore>,
+    vid_id: String,
+) -> Result<Video, CommandError> {
+    log::debug!("get_vid_details cmd: '{vid_id}'");
+    channels
+        .get_vid_details(vid_id)
+        .await
+        .ok_or(CommandError::NotFound)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn play_video(
     tiamp_client: tauri::State<'_, TiampClient>,
     video_id: String,
@@ -114,7 +127,7 @@ pub async fn get_details(
 #[specta::specta]
 pub async fn get_status(
     tiamp_client: tauri::State<'_, TiampClient>,
-) -> Result<VideoStatus, TiampConnectionError> {
+) -> Result<PlayingStatus, TiampConnectionError> {
     Ok(tiamp_client.get_status().await?)
 }
 #[tauri::command]
@@ -133,11 +146,11 @@ pub async fn set_pause(
 }
 #[tauri::command]
 #[specta::specta]
-pub async fn seek(
+pub async fn seek_percent(
     tiamp_client: tauri::State<'_, TiampClient>,
     pos: f64,
 ) -> Result<(), TiampConnectionError> {
-    Ok(tiamp_client.seek(pos).await?)
+    Ok(tiamp_client.seek_percent(pos).await?)
 }
 #[tauri::command]
 #[specta::specta]

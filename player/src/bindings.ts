@@ -12,10 +12,16 @@ export const commands = {
 /** Events */
 export const events = {
 	changeVidEvent: makeEvent<ChangeVidEvent>("change-vid-event"),
+	seekEvent: makeEvent<SeekEvent>("seek-event"),
+	setPlayingEvent: makeEvent<SetPlayingEvent>("set-playing-event"),
 };
 
 /* Types */
 export type ChangeVidEvent = { kind: "youtube"; code: string };
+
+export type SeekEvent = { kind: "percent"; amount: number | null } | { kind: "forwards"; amount: number | null } | { kind: "backwards"; amount: number | null } | { kind: "from_start"; amount: number | null } | { kind: "from_end"; amount: number | null };
+
+export type SetPlayingEvent = "play" | "pause";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

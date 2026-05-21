@@ -1,23 +1,19 @@
 <script lang="ts">
   import Player from "../components/Player.svelte";
   import listers from "../lib/listers";
-  import { commands } from "../bindings";
+  import { commands, type ChangeVidEvent } from "../bindings";
   import { onMount } from "svelte";
 
-  let vid_src = $state("");
+  let vid_src: ChangeVidEvent | undefined = $state();
 
   onMount(() => {
     listers.changeVid((event) => {
       console.log("Changing vid");
       if (event.payload.kind == "youtube") {
-        vid_src = "youtube/" + event.payload.code;
+        vid_src = event.payload;
         console.log(`playing '${vid_src}'`);
       }
     });
-
-    setTimeout(() => {
-      vid_src = "youtube/" + "lUCXQC0PdaY";
-    }, 500);
   });
 </script>
 

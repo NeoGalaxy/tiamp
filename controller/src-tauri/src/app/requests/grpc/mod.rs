@@ -4,8 +4,8 @@ use tokio::sync::Mutex;
 use tonic::transport;
 
 use crate::app::requests::grpc::proto::{
-    Empty, Playing, TimeDirection, Timing, VideoControl, YtVideoRequest,
-    player_client::PlayerClient, video_control::Kind,
+    Empty, Playing, PlayingControl, TimeDirection, Timing, YtVideoRequest,
+    player_client::PlayerClient, playing_control::PlayingControlKind,
 };
 
 mod proto {
@@ -14,20 +14,24 @@ mod proto {
 
 #[derive(Clone, PartialEq, Serialize, Type)]
 pub struct VideoDetails {
-    pub status: VideoStatus,
-    pub yt_id: String,
+    pub status: PlayingStatus,
+    pub yt_id: Option<String>,
 }
 #[derive(Clone, Copy, PartialEq, Serialize, Type)]
-pub struct VideoStatus {
-    pub time: f64,
-    pub playing: i32,
+pub struct PlayingStatus {
+    pub time_abs: f64,
+    pub time_percent: f64,
+    pub time_end: f64,
+    pub playing: bool,
 }
 
-impl From<proto::VideoStatus> for VideoStatus {
-    fn from(value: proto::VideoStatus) -> Self {
+impl From<proto::PlayingStatus> for PlayingStatus {
+    fn from(value: proto::PlayingStatus) -> Self {
         Self {
-            time: value.time,
-            playing: value.playing,
+            time_abs: value.time_abs,
+            time_percent: value.time_percent,
+            time_end: value.time_end,
+            playing: value.playing == proto::Playing::PsPlay as i32,
         }
     }
 }
@@ -104,12 +108,17 @@ impl TiampClient {
         })
         .await
         .map(|v| v.into_inner())
-        .map(|v| VideoDetails {
-            status: v.status.unwrap().into(),
-            yt_id: v.yt_id,
+        .and_then(|v| {
+            Ok(VideoDetails {
+                status: v.status.unwrap().into(),
+                yt_id: match v.playing_kind {
+                    Some(proto::playing_details::PlayingKind::YtId(vid)) => Some(vid),
+                    None => None,
+                },
+            })
         })
     }
-    pub async fn get_status(&self) -> Result<VideoStatus, TiampConnectionError> {
+    pub async fn get_status(&self) -> Result<PlayingStatus, TiampConnectionError> {
         let mut client = self.inner.lock().await;
         run_cmd(&mut *client, self.addr, |c| {
             c.status(tonic::Request::new(Empty {}))
@@ -120,8 +129,9 @@ impl TiampClient {
     pub async fn set_play(&self) -> Result<(), TiampConnectionError> {
         let mut client = self.inner.lock().await;
         run_cmd(&mut *client, self.addr, |c| {
-            c.control_video(tonic::Request::new(VideoControl {
-                kind: Some(Kind::Playing(Playing::PsPlay as i32)),
+            log::debug!("Send play to player");
+            c.control_video(tonic::Request::new(PlayingControl {
+                playing_control_kind: Some(PlayingControlKind::Playing(Playing::PsPlay as i32)),
             }))
         })
         .await
@@ -130,18 +140,20 @@ impl TiampClient {
     pub async fn set_pause(&self) -> Result<(), TiampConnectionError> {
         let mut client = self.inner.lock().await;
         run_cmd(&mut *client, self.addr, |c| {
-            c.control_video(tonic::Request::new(VideoControl {
-                kind: Some(Kind::Playing(Playing::PsPause as i32)),
+            log::debug!("Send pause to player");
+            c.control_video(tonic::Request::new(PlayingControl {
+                playing_control_kind: Some(PlayingControlKind::Playing(Playing::PsPause as i32)),
             }))
         })
         .await
         .map(|_| ())
     }
-    pub async fn seek(&self, pos: f64) -> Result<(), TiampConnectionError> {
+    pub async fn seek_percent(&self, pos: f64) -> Result<(), TiampConnectionError> {
         let mut client = self.inner.lock().await;
         run_cmd(&mut *client, self.addr, |c| {
-            c.control_video(tonic::Request::new(VideoControl {
-                kind: Some(Kind::Timing(Timing {
+            log::debug!("Send seek {pos}% to player");
+            c.control_video(tonic::Request::new(PlayingControl {
+                playing_control_kind: Some(PlayingControlKind::Timing(Timing {
                     time: pos,
                     dir: TimeDirection::TdPercent as i32,
                 })),

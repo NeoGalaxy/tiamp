@@ -52,13 +52,11 @@ impl PlayerState {
         let running = self.running.clone();
         app.listen("play", move |_| {
             let running = running.clone();
-            println!("->> play");
             running.store(true, Ordering::Relaxed);
         });
         let running = self.running.clone();
         app.listen("pause", move |_| {
             let running = running.clone();
-            println!("->> pause");
             running.store(false, Ordering::Relaxed);
         });
 
@@ -69,7 +67,6 @@ impl PlayerState {
                 eprintln!("Can't parse progress from front {:?}", event.payload());
                 return;
             };
-            println!("->> progress {value}");
             let value = (value * PROGRESS_DIVIDER) as u32;
             spawn(async move { progress.store(value, Ordering::Relaxed) });
         });
@@ -92,6 +89,7 @@ impl PlayerState {
     pub fn progress_percent(&self) -> f64 {
         self.progress.load(Ordering::Relaxed) as f64
             / self.total_length.load(Ordering::Relaxed) as f64
+            * 100.0
     }
     pub fn total_length(&self) -> f64 {
         self.total_length.load(Ordering::Relaxed) as f64 / PROGRESS_DIVIDER
