@@ -34,7 +34,7 @@
             }
             shift = new_shift;
         }
-    }, 4000);
+    }, 25);
 
     let channel: YtChan | null = $state(null);
     let resolver: (val: YtChan) => void = (_) => {
@@ -269,15 +269,20 @@
         justify-content: flex-start;
         position: absolute;
         background-color: unset;
-        border: unset;
         padding: 0;
         border-radius: 0.3em;
         overflow: hidden;
-        border: solid var(--main-side-fg) 1px;
+        border: solid var(--main-outline) 1px;
 
         --width: min(40vw, 40vh);
         width: var(--width);
         height: var(--width);
+
+        &:active {
+            background-color: var(--colored-side-bg);
+            border-color: var(--secondary-tx);
+        }
+
         img {
             width: calc(var(--width) - 2px);
             border-radius: 0.3em;

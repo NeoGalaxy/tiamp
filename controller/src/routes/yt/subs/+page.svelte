@@ -137,7 +137,7 @@
         width: calc(var(--height) * 4 - var(--side-margin));
         height: var(--height);
         padding: calc(var(--height) / 4);
-        border: 1.5px solid var(--main-side-fg);
+        border: 1.5px solid var(--main-outline);
         border-radius: 0.2em;
         display: flex;
         align-items: center;
@@ -145,6 +145,10 @@
         gap: 0.3em;
         overflow: hidden;
         position: absolute;
+        &:active {
+            background-color: var(--colored-side-bg);
+            border-color: var(--secondary-tx);
+        }
         img {
             width: var(--height);
             border-radius: 100%;

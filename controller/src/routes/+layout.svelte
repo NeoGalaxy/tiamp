@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Player from "../components/Player.svelte";
+  import PlayerOverlay from "../components/PlayerOverlay.svelte";
 
   let { children } = $props();
 
@@ -14,7 +14,7 @@
 
 <svelte:body bind:this={body} />
 {@render children?.()}
-<Player />
+<PlayerOverlay />
 
 <style>
   :root {
@@ -31,6 +31,10 @@
     -webkit-text-size-adjust: 100%;
     max-width: 100vw;
     overflow: hidden;
+    user-select: none;
+  }
+  :global(*) {
+    user-select: auto;
   }
 
   :global(header) {
@@ -81,7 +85,7 @@
     --main-tx: #0e1836;
     --secondary-tx: #46515f;
     --main-bg: #f6f6f6;
-    --main-side-fg: #2c56a4;
+    --main-outline: #2c56a4;
 
     --colored-bg: #adbbc6;
     --colored-bg-tx: #000000;
@@ -98,14 +102,18 @@
     --main-tx: #ffffff;
     --secondary-tx: #c0cfec;
     --main-bg: #161d2a;
-    --main-side-fg: #8099c7;
+    --main-outline: #8099c7;
 
     --colored-bg: #4279a1;
     --colored-side-bg: #30546d;
     --colored-bg-tx: #ffffff;
 
     --rev-tx: var(--main-bg);
-    --rev-bg: var(--secondary-tx);
+    --rev-bg: var(--main-tx);
+    --rev-secondary-bg: var(--secondary-tx);
+
+    --sep-main-rev-outline-sublte: #5470a1;
+    --sep-main-rev-outline-visible: var(--blue-tx);
 
     --red-tx: #ff3a00;
     --orange-tx: #ffaa30;
@@ -113,6 +121,22 @@
     --blue-tx: #33aaff;
 
     --text-weight: 200;
+  }
+
+  :global(button) {
+    border: 2px solid transparent; /* To be able to use `button:active { border-color: ...; }` */
+    background: unset;
+    margin: unset;
+    outline: none;
+    padding: unset;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :global(a) {
+    text-decoration: inherit;
+    color: inherit;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   @font-face {

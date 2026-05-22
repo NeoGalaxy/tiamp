@@ -116,16 +116,24 @@ pub async fn play_video(
     log::debug!("Play video cmd: '{video_id}'");
     Ok(tiamp_client.play_yt_video(video_id).await?)
 }
+
 #[tauri::command]
 #[specta::specta]
-pub async fn get_details(
+pub async fn is_player_connected(
+    tiamp_client: tauri::State<'_, TiampClient>,
+) -> Result<bool, TiampConnectionError> {
+    Ok(tiamp_client.is_connected().await?)
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn get_playing_details(
     tiamp_client: tauri::State<'_, TiampClient>,
 ) -> Result<VideoDetails, TiampConnectionError> {
     Ok(tiamp_client.get_details().await?)
 }
 #[tauri::command]
 #[specta::specta]
-pub async fn get_status(
+pub async fn get_playing_status(
     tiamp_client: tauri::State<'_, TiampClient>,
 ) -> Result<PlayingStatus, TiampConnectionError> {
     Ok(tiamp_client.get_status().await?)
