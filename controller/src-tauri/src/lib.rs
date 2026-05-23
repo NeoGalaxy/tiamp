@@ -1,7 +1,7 @@
 use crate::{
     app::{
+        communication::{ReqClient, tiamc::TiampClient},
         login::LoginState,
-        requests::{ReqClient, grpc::TiampClient},
         store::channels::ChannelsStore,
     },
     frontend::{commands, events},
@@ -49,7 +49,7 @@ use android_logger::{Config, FilterBuilder};
 pub fn run() {
     android_logger::init_once(
         Config::default()
-            .with_max_level(LevelFilter::Debug) // limit log level
+            .with_max_level(LevelFilter::Info) // limit log level
             .with_tag("tiampcLog")
             .with_filter(FilterBuilder::new().parse("off,tiampc_lib=trace").build()),
     );
@@ -91,7 +91,7 @@ pub fn run() {
         tauri::RunEvent::Ready => {
             let app = app.clone();
             spawn(async move {
-                let client = TiampClient::new("http://192.168.1.75:50051").await;
+                let client = TiampClient::new().await;
                 app.manage(client);
             });
         }

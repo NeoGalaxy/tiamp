@@ -1,3 +1,3 @@
+pub mod communication;
 pub mod login;
-pub mod requests;
 pub mod store;

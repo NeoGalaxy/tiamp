@@ -154,7 +154,7 @@
         bind:clientHeight={img_height}
         bind:clientWidth={img_width}
     >
-        <img src="#" />
+        <img src="#" alt="" />
         <p>Lorem</p>
     </div>
 

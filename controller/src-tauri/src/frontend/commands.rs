@@ -4,8 +4,8 @@ use tokio::time::Instant;
 
 use crate::{
     app::{
+        communication::tiamc::{PlayingStatus, TiampClient, TiampConnectionError, VideoDetails},
         login::LoginState,
-        requests::grpc::{PlayingStatus, TiampClient, TiampConnectionError, VideoDetails},
         store::channels::{ChannelsStore, Video, YtChan},
     },
     frontend::types::{CommandError, CurrentState},

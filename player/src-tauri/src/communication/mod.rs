@@ -9,13 +9,13 @@ use tonic::{Request, Response, Status, transport::Server};
 use proto::YtVideoRequest;
 
 use crate::app::{PlayerState, PlayingResource};
-use crate::frontend::events::{ChangeVidEvent, SeekEvent, SetPlayingEvent};
-use crate::tiamp_server::proto::player_server::{Player, PlayerServer};
-use crate::tiamp_server::proto::playing_control::PlayingControlKind;
-use crate::tiamp_server::proto::playing_details::PlayingKind;
-use crate::tiamp_server::proto::{
+use crate::communication::proto::player_server::{Player, PlayerServer};
+use crate::communication::proto::playing_control::PlayingControlKind;
+use crate::communication::proto::playing_details::PlayingKind;
+use crate::communication::proto::{
     Empty, Playing, PlayingControl, PlayingDetails, PlayingStatus, Timing,
 };
+use crate::frontend::events::{ChangeVidEvent, SeekEvent, SetPlayingEvent};
 
 pub mod proto {
     tonic::include_proto!("tiamp");
@@ -29,6 +29,7 @@ pub struct MyPlayer {
 
 impl MyPlayer {
     pub async fn run(self, addr: SocketAddr) -> Result<(), transport::Error> {
+        let _discovery_daemon = discovery::init(addr.port());
         Server::builder()
             .add_service(PlayerServer::new(self))
             .serve(addr)
@@ -140,5 +141,44 @@ impl Player for MyPlayer {
         _: tonic::Request<Empty>,
     ) -> std::result::Result<tonic::Response<Self::SubscribeUpdatesStream>, tonic::Status> {
         Ok(Response::new(todo!()))
+    }
+}
+
+pub mod discovery {
+    use local_ip_address::local_ip;
+    use mdns_sd::{ServiceDaemon, ServiceInfo};
+
+    pub fn init(port: u16) -> mdns_sd::ServiceDaemon {
+        // Create a daemon
+        let mdns = ServiceDaemon::new().expect("Failed to create daemon");
+
+        // Optional: setup a monitor channel to receive events, especially errors from the daemon.
+        let receiver = mdns.monitor().expect("Failed to monitor daemon");
+        std::thread::spawn(move || {
+            while let Ok(event) = receiver.recv() {
+                match event {
+                    mdns_sd::DaemonEvent::Error(error) => {
+                        eprintln!("Daemon error: {error}");
+                    }
+                    _ => {}
+                }
+            }
+        });
+
+        // Create a service info.
+        // Make sure that the service name: "mdns-sd-my-test" is not longer than the max length limit (15 by default).
+        let service_type = "_tiam-player._udp.local.";
+        let instance_name = "TiaMPlayer";
+        let ip = dbg!(local_ip().unwrap());
+        let host_name = dbg!(ip.to_string() + ".local.");
+
+        let my_service =
+            ServiceInfo::new(service_type, instance_name, &host_name, ip, port, None).unwrap();
+
+        // Register with the daemon, which publishes the service.
+        mdns.register(my_service)
+            .expect("Failed to register our service");
+
+        mdns
     }
 }

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri_specta::Event;
 
-use crate::app::requests::yt::ApiReqError;
+use crate::app::communication::yt::ApiReqError;
 
 #[derive(Type, Event, Serialize, Deserialize)]
 pub enum CurrentState {

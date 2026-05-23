@@ -9,14 +9,14 @@ use specta::Type;
 use tokio::sync::Mutex;
 
 use crate::app::{
-    login::LoginState,
-    requests::{
+    communication::{
         ReqClient,
         yt::{
             channels::{ChannelRes, ChannelStatisticsRes},
             subscriptions::{DetailedSubRes, GetSubsOrder, SimpleSubRes},
         },
     },
+    login::LoginState,
 };
 
 pub struct SubsAndChans {

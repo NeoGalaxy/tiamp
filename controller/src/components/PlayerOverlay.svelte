@@ -21,6 +21,7 @@
             console.log("Connection error:", connected_result.error);
             return;
         }
+        console.log("Connected");
         connected = connected_result.data;
         let details = await commands.getPlayingDetails();
         if (details.status == "error") {

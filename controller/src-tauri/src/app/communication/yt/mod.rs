@@ -7,7 +7,7 @@ use reqwest::{
 use serde::{Serialize, de::DeserializeOwned};
 use specta::Type;
 
-use crate::app::requests::yt::{
+use crate::app::communication::yt::{
     channels::GetChansRes,
     playlist_items::GetPlaylistItemsRes,
     subscriptions::{DetailedSubRes, GetSubsOrder, GetSubsRes, SubRes},

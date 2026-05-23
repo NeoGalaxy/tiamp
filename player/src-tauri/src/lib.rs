@@ -4,16 +4,16 @@ use tauri_specta::{collect_commands, collect_events};
 
 use crate::{
     app::PlayerState,
+    communication::MyPlayer,
     frontend::{
         commands,
         events::{ChangeVidEvent, SeekEvent, SetPlayingEvent},
     },
-    tiamp_server::MyPlayer,
 };
 
 mod app;
+mod communication;
 mod frontend;
-mod tiamp_server;
 
 pub fn build_types() {
     let builder = tauri_specta::Builder::<tauri::Wry>::new()

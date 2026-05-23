@@ -1,9 +1,10 @@
+use mdns_sd::ServiceEvent;
 use serde::Serialize;
 use specta::Type;
 use tokio::sync::Mutex;
 use tonic::transport;
 
-use crate::app::requests::grpc::proto::{
+use crate::app::communication::tiamc::proto::{
     Empty, Playing, PlayingControl, TimeDirection, Timing, YtVideoRequest,
     player_client::PlayerClient, playing_control::PlayingControlKind,
 };
@@ -43,27 +44,46 @@ pub enum TiampConnectionError {
     Other { err: String, details: String },
 }
 
-#[derive(Debug)]
+// #[derive(Debug)]
 pub struct TiampClient {
-    addr: &'static str,
     inner: Mutex<Option<PlayerClient<transport::Channel>>>,
+    _mdns: mdns_sd::ServiceDaemon,
+    browse_rcv: mdns_sd::Receiver<mdns_sd::ServiceEvent>,
 }
 
 pub async fn check_connection<'a>(
     client: &'a mut Option<PlayerClient<transport::Channel>>,
-    addr: &'static str,
+    browse_rcv: &mdns_sd::Receiver<mdns_sd::ServiceEvent>,
 ) -> Result<&'a mut PlayerClient<transport::Channel>, TiampConnectionError> {
+    // TODO: this code is kinda hidious
     if client.is_none() {
-        log::info!("connecting to server....");
-        match PlayerClient::connect(addr).await {
-            Ok(c) => *client = Some(c),
-            Err(e) => {
-                log::error!("Can't connect to serv: {:?}", e);
-                return Err(TiampConnectionError::NoServer);
+        log::debug!("No client :/");
+        let tmp = browse_rcv.try_recv();
+        if let Ok(ServiceEvent::ServiceResolved(serv)) = tmp {
+            log::info!("Saw server: {serv:?}");
+            log::info!("port: {}", serv.port);
+            for addr in serv.addresses {
+                let addr_str = format!("http://{}:{}", addr.to_ip_addr(), &serv.port);
+                log::info!("Testing addr {addr_str:?}....");
+                let tmp = PlayerClient::connect(addr_str).await;
+                log::info!("Done....");
+                match tmp {
+                    Ok(c) => {
+                        log::info!("Found! saving");
+                        *client = Some(c);
+                        return Ok(client.as_mut().unwrap());
+                    }
+                    Err(e) => {
+                        log::info!("Didn't work: {e}");
+                        // log::error!("Can't connect to serv: {:?}", e);
+                        // return Err(TiampConnectionError::NoServer);
+                    }
+                }
             }
         }
-    };
-    Ok(client.as_mut().unwrap())
+        return Err(TiampConnectionError::NoServer);
+    }
+    return Ok(client.as_mut().unwrap());
 }
 
 pub fn read_err(
@@ -86,15 +106,17 @@ pub fn read_err(
 }
 
 impl TiampClient {
-    pub async fn new(addr: &'static str) -> Self {
+    pub async fn new() -> Self {
+        let (mdns, browse_rcv) = discovery::start();
         Self {
-            addr,
             inner: None.into(),
+            _mdns: mdns,
+            browse_rcv,
         }
     }
     pub async fn play_yt_video(&self, id: String) -> Result<(), TiampConnectionError> {
         let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, self.addr).await?;
+        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
         client
             .play_yt_video(tonic::Request::new(YtVideoRequest {
                 video_id: id.to_owned(),
@@ -105,11 +127,13 @@ impl TiampClient {
     }
     pub async fn is_connected(&self) -> Result<bool, TiampConnectionError> {
         let mut client_opt = self.inner.lock().await;
-        Ok(check_connection(&mut client_opt, self.addr).await.is_ok())
+        Ok(check_connection(&mut client_opt, &self.browse_rcv)
+            .await
+            .is_ok())
     }
     pub async fn get_details(&self) -> Result<VideoDetails, TiampConnectionError> {
         let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, self.addr).await?;
+        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
         client
             .details(tonic::Request::new(Empty {}))
             .await
@@ -127,7 +151,7 @@ impl TiampClient {
     }
     pub async fn get_status(&self) -> Result<PlayingStatus, TiampConnectionError> {
         let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, self.addr).await?;
+        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
         client
             .status(tonic::Request::new(Empty {}))
             .await
@@ -136,7 +160,7 @@ impl TiampClient {
     }
     pub async fn set_play(&self) -> Result<(), TiampConnectionError> {
         let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, self.addr).await?;
+        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
         log::debug!("Send play to player");
         client
             .control_video(tonic::Request::new(PlayingControl {
@@ -148,7 +172,7 @@ impl TiampClient {
     }
     pub async fn set_pause(&self) -> Result<(), TiampConnectionError> {
         let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, self.addr).await?;
+        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
         log::debug!("Send pause to player");
         client
             .control_video(tonic::Request::new(PlayingControl {
@@ -160,7 +184,7 @@ impl TiampClient {
     }
     pub async fn seek_percent(&self, pos: f64) -> Result<(), TiampConnectionError> {
         let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, self.addr).await?;
+        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
         log::debug!("Send seek {pos}% to player");
         client
             .control_video(tonic::Request::new(PlayingControl {
@@ -175,11 +199,26 @@ impl TiampClient {
     }
     pub async fn connect_updates(&self) -> Result<(), TiampConnectionError> {
         let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, self.addr).await?;
+        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
         client
             .subscribe_updates(tonic::Request::new(Empty {}))
             .await
             .map_err(|e| read_err(&mut client_opt, e))
             .map(|_| ())
+    }
+}
+
+pub mod discovery {
+    use mdns_sd::{ServiceDaemon, ServiceEvent};
+
+    pub fn start() -> (ServiceDaemon, mdns_sd::Receiver<ServiceEvent>) {
+        // Create a daemon
+        let mdns = ServiceDaemon::new().expect("Failed to create daemon");
+
+        // Browse for a service type.
+        let service_type = "_tiam-player._udp.local.";
+        let receiver = mdns.browse(service_type).expect("Failed to browse");
+
+        (mdns, receiver)
     }
 }

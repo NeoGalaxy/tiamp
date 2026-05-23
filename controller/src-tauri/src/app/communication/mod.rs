@@ -1,6 +1,6 @@
-use crate::app::requests::yt::YtClient;
+use crate::app::communication::yt::YtClient;
 
-pub mod grpc;
+pub mod tiamc;
 pub mod yt;
 
 #[derive(Debug, Clone)]
