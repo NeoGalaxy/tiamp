@@ -129,6 +129,7 @@
     margin: unset;
     outline: none;
     padding: unset;
+    color: inherit;
     -webkit-tap-highlight-color: transparent;
   }
 

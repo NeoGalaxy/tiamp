@@ -34,6 +34,8 @@ pub fn build_types() {
             commands::set_pause,
             commands::seek_percent,
             commands::connect_updates,
+            commands::list_player_connections,
+            commands::connect_to_player,
         ])
         .events(collect_events![events::RenewTokenEvent]);
 
@@ -80,6 +82,8 @@ pub fn run() {
             commands::set_pause,
             commands::seek_percent,
             commands::connect_updates,
+            commands::list_player_connections,
+            commands::connect_to_player,
         ])
         .manage(login)
         .manage(client)

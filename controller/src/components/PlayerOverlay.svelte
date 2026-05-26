@@ -3,7 +3,8 @@
 
     import { commands } from "../bindings";
     import PlayerConnection from "./Overlay/PlayerConnection.svelte";
-    // let connected = true;
+    import ConnectionManager from "./Overlay/ConnectionManager.svelte";
+    let show_connection_manager = $state(false);
     let connected = $state(false);
     let player_info:
         | undefined
@@ -21,12 +22,11 @@
             console.log("Connection error:", connected_result.error);
             return;
         }
-        console.log("Connected");
         connected = connected_result.data;
         let details = await commands.getPlayingDetails();
         if (details.status == "error") {
             player_info = undefined;
-            console.log("details error:", details.error);
+            // console.log("details error:", details.error);
             return;
         }
         let data = details.data;
@@ -53,16 +53,55 @@
 
 <div class="container">
     <Player {player_info} />
-    <PlayerConnection {connected} />
+    <PlayerConnection {connected} bind:show_connection_manager />
+    <div
+        class="connection-manager"
+        class:show={show_connection_manager}
+        onclick={() => (show_connection_manager = false)}
+        onkeyup={(e) => {
+            if (e.key == "Escape") {
+                show_connection_manager = false;
+            }
+        }}
+        role="button"
+        tabindex="0"
+    >
+        <ConnectionManager />
+    </div>
 </div>
 
 <style>
     .container {
+        z-index: 10;
         position: absolute;
         width: 100vw;
-
-        height: 6rem;
-        overflow: hidden;
+        height: calc(100vh - var(--top-margin));
         bottom: 0;
+        left: 0;
+
+        overflow: hidden;
+
+        pointer-events: none;
+        :global(> *) {
+            pointer-events: auto;
+        }
+
+        & > div {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+    }
+
+    .connection-manager {
+        position: absolute;
+        bottom: -100vh;
+        transition: bottom 0.7s ease;
+        &.show {
+            bottom: 0;
+        }
     }
 </style>

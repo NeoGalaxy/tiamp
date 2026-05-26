@@ -1,29 +1,50 @@
 <script lang="ts">
+    import Connected from "./Connected.svelte";
     import Load from "./Load.svelte";
-    import Valid from "./Valid.svelte";
 
-    let { connected }: { connected: boolean } = $props();
-    let show = $state(true);
+    let {
+        connected,
+        show_connection_manager = $bindable(false),
+    }: { connected: boolean; show_connection_manager: boolean } = $props();
+    let show = $state(false);
+    let small = $state(false);
     let timer: undefined | NodeJS.Timeout = undefined;
 
-    $effect(() => {
+    let refresh = () => {
         if (!connected && !show) {
             show = true;
+            small = false;
         }
-        if (connected && show) {
-            if (timer !== undefined) {
-                clearTimeout(timer);
+        if (connected && small) {
+            small = false;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            if (!connected) {
+                small = true;
             }
-            timer = setTimeout(() => {
+            if (connected) {
                 show = false;
-            }, 3500);
+            }
+        }, 3500);
+    };
+
+    $effect(refresh);
+
+    let onclick = () => {
+        if (small == true || show == false) {
+            small = false;
+            show = true;
+            refresh();
+        } else {
+            show_connection_manager = true;
         }
-    });
+    };
 </script>
 
-<button class="container" class:show>
+<button class="container" class:show class:small {onclick}>
     {#if connected}
-        <Valid />
+        <Connected />
         <p>Connected</p>
     {:else}
         <Load />
@@ -35,30 +56,36 @@
     .container {
         z-index: 1;
         position: absolute;
-        padding: 0 0.5rem 0 1rem;
+        padding: 0 0.5rem 0 0.5rem;
 
         font-size: inherit;
 
-        width: 12rem;
-        height: 4rem;
+        width: 10rem;
+        height: 3rem;
 
         background-color: var(--colored-bg);
         color: var(--rev-tx);
         border: 0.2rem solid var(--colored-side-bg);
-        border-radius: 2rem;
-        transition: right 0.4s;
-        right: -12rem;
+        border-radius: 1rem 0 0 1rem;
 
         display: flex;
         flex-direction: row;
         align-items: center;
         justify-content: flex-start;
-        gap: 0.7rem;
+        gap: 0.5rem;
 
         overflow: hidden;
 
+        top: 0;
+        right: -7.5rem;
+        transition: right 0.4s;
+
+        &.show.small {
+            right: -7rem;
+        }
+
         &.show {
-            right: calc(5vw - 0.2rem);
+            right: 0;
         }
 
         p {

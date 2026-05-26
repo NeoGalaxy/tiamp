@@ -20,8 +20,8 @@
 <style>
     svg {
         fill: var(--main-tx);
-        width: 2.5rem;
-        height: 2.5rem;
+        width: 2rem;
+        height: 2rem;
         animation: 1s ease 0s infinite normal both running rotate;
     }
     @keyframes rotate {

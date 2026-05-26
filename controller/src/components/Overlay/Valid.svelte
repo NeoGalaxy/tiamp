@@ -8,7 +8,7 @@
 <style>
     svg {
         fill: var(--main-tx);
-        width: 2.5rem;
-        height: 2.5rem;
+        width: 2rem;
+        height: 2rem;
     }
 </style>

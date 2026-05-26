@@ -59,6 +59,13 @@ export class R<T, E> {
         }
     }
 
+    unwrap(): T {
+        if (this.success) {
+            return this.val!;
+        }
+        throw new Error("unwrap was called", { cause: this.err });
+    }
+
     unwrap_or(or: T): T {
         if (this.success) {
             return this.val!;

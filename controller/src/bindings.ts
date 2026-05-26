@@ -21,6 +21,8 @@ export const commands = {
 	setPause: () => typedError<null, TiampConnectionError>(__TAURI_INVOKE("set_pause")),
 	seekPercent: (pos: number | null) => typedError<null, TiampConnectionError>(__TAURI_INVOKE("seek_percent", { pos })),
 	connectUpdates: () => typedError<null, TiampConnectionError>(__TAURI_INVOKE("connect_updates")),
+	listPlayerConnections: () => typedError<PlayerAddr[], TiampConnectionError>(__TAURI_INVOKE("list_player_connections")),
+	connectToPlayer: (playerId: string | null) => typedError<boolean, TiampConnectionError>(__TAURI_INVOKE("connect_to_player", { playerId })),
 };
 
 /** Events */
@@ -41,6 +43,14 @@ export type ChannelStatisticsRes = {
 export type CommandError = { kind: "not_found" } | { kind: "request"; err: RequestError } | { kind: "other"; err: string };
 
 export type CurrentState = "Unlogged" | "Browsing";
+
+export type PlayerAddr = {
+	id: string,
+	name: string,
+	ips: string[],
+	port: number,
+	selected: boolean,
+};
 
 export type PlayingStatus = {
 	time_abs: number | null,

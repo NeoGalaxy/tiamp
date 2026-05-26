@@ -17,6 +17,13 @@
                   title: string;
               };
     } = $props();
+    // let player_info = {
+    //     playing: true,
+    //     curr_time: 74,
+    //     tot_time: 148,
+    //     title: "Hello",
+    //     time_percent: 30,
+    // };
 
     function time_to_str(time: number | undefined): string | undefined {
         if (time === undefined) {
@@ -135,17 +142,18 @@
         background-color: var(--colored-bg);
         color: var(--rev-tx);
         border: 0.2rem solid var(--colored-side-bg);
-        left: calc(5vw - 0.2rem);
         border-radius: 2em;
-        top: 7rem;
-        transition: top 0.4s;
 
         display: flex;
         flex-direction: row;
         align-items: center;
 
+        bottom: -7rem;
+        left: calc(5vw - 0.2rem);
+        transition: top 0.4s;
+
         &.show {
-            top: 0rem;
+            bottom: 1rem;
         }
     }
 

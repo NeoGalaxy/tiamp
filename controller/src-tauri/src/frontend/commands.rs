@@ -4,7 +4,9 @@ use tokio::time::Instant;
 
 use crate::{
     app::{
-        communication::tiamc::{PlayingStatus, TiampClient, TiampConnectionError, VideoDetails},
+        communication::tiamc::{
+            PlayerAddr, PlayingStatus, TiampClient, TiampConnectionError, VideoDetails,
+        },
         login::LoginState,
         store::channels::{ChannelsStore, Video, YtChan},
     },
@@ -57,7 +59,7 @@ pub async fn get_subs(
     start_index: u32,
     size: u32,
 ) -> Result<Vec<YtChan>, CommandError> {
-    log::info!("get_subs from {start_index} of size {size}");
+    log::debug!("get_subs from {start_index} of size {size}");
     Ok(channels.get_subs(start_index as usize, size as usize).await)
 }
 
@@ -124,6 +126,24 @@ pub async fn is_player_connected(
 ) -> Result<bool, TiampConnectionError> {
     Ok(tiamp_client.is_connected().await?)
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_player_connections(
+    tiamp_client: tauri::State<'_, TiampClient>,
+) -> Result<Vec<PlayerAddr>, TiampConnectionError> {
+    Ok(tiamp_client.players().await?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn connect_to_player(
+    tiamp_client: tauri::State<'_, TiampClient>,
+    player_id: Option<String>,
+) -> Result<bool, TiampConnectionError> {
+    Ok(tiamp_client.select_player(player_id).await?)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn get_playing_details(

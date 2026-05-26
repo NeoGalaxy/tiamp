@@ -1,7 +1,8 @@
-use mdns_sd::ServiceEvent;
+use std::{collections::HashMap, sync::Arc};
+
 use serde::Serialize;
 use specta::Type;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, RwLock};
 use tonic::transport;
 
 use crate::app::communication::tiamc::proto::{
@@ -44,37 +45,43 @@ pub enum TiampConnectionError {
     Other { err: String, details: String },
 }
 
-// #[derive(Debug)]
+#[derive(Debug, Clone, Type, Serialize)]
+pub struct PlayerAddr {
+    id: String,
+    name: String,
+    ips: Vec<std::net::IpAddr>,
+    port: u16,
+    selected: bool,
+}
+
 pub struct TiampClient {
-    inner: Mutex<Option<PlayerClient<transport::Channel>>>,
+    client: Mutex<Option<PlayerClient<transport::Channel>>>,
+    players: Arc<RwLock<HashMap<String, PlayerAddr>>>,
+    selected: Arc<RwLock<Option<PlayerAddr>>>,
     _mdns: mdns_sd::ServiceDaemon,
-    browse_rcv: mdns_sd::Receiver<mdns_sd::ServiceEvent>,
 }
 
 pub async fn check_connection<'a>(
     client: &'a mut Option<PlayerClient<transport::Channel>>,
-    browse_rcv: &mdns_sd::Receiver<mdns_sd::ServiceEvent>,
+    selected: &RwLock<Option<PlayerAddr>>,
 ) -> Result<&'a mut PlayerClient<transport::Channel>, TiampConnectionError> {
-    // TODO: this code is kinda hidious
+    // TODO: this code is kinda hidious but it's ok
     if client.is_none() {
-        log::debug!("No client :/");
-        let tmp = browse_rcv.try_recv();
-        if let Ok(ServiceEvent::ServiceResolved(serv)) = tmp {
-            log::info!("Saw server: {serv:?}");
-            log::info!("port: {}", serv.port);
-            for addr in serv.addresses {
-                let addr_str = format!("http://{}:{}", addr.to_ip_addr(), &serv.port);
-                log::info!("Testing addr {addr_str:?}....");
+        if let Some(selected) = &*selected.read().await {
+            log::debug!("No client :/ making a new one");
+            for addr in &selected.ips {
+                let addr_str = format!("http://{}:{}", addr, &selected.port);
+                log::debug!("Testing addr {addr_str:?}....");
                 let tmp = PlayerClient::connect(addr_str).await;
-                log::info!("Done....");
+                log::debug!("Done....");
                 match tmp {
                     Ok(c) => {
-                        log::info!("Found! saving");
+                        log::debug!("Found! saving");
                         *client = Some(c);
                         return Ok(client.as_mut().unwrap());
                     }
                     Err(e) => {
-                        log::info!("Didn't work: {e}");
+                        log::debug!("Didn't work: {e}");
                         // log::error!("Can't connect to serv: {:?}", e);
                         // return Err(TiampConnectionError::NoServer);
                     }
@@ -107,16 +114,17 @@ pub fn read_err(
 
 impl TiampClient {
     pub async fn new() -> Self {
-        let (mdns, browse_rcv) = discovery::start();
+        let (mdns, players, selected) = discovery::start();
         Self {
-            inner: None.into(),
+            client: None.into(),
+            players,
             _mdns: mdns,
-            browse_rcv,
+            selected,
         }
     }
     pub async fn play_yt_video(&self, id: String) -> Result<(), TiampConnectionError> {
-        let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
+        let mut client_opt = self.client.lock().await;
+        let client = check_connection(&mut client_opt, &self.selected).await?;
         client
             .play_yt_video(tonic::Request::new(YtVideoRequest {
                 video_id: id.to_owned(),
@@ -126,14 +134,48 @@ impl TiampClient {
             .map(|_| ())
     }
     pub async fn is_connected(&self) -> Result<bool, TiampConnectionError> {
-        let mut client_opt = self.inner.lock().await;
-        Ok(check_connection(&mut client_opt, &self.browse_rcv)
+        let mut client_opt = self.client.lock().await;
+        Ok(check_connection(&mut client_opt, &self.selected)
             .await
             .is_ok())
     }
+    pub async fn players(&self) -> Result<Vec<PlayerAddr>, TiampConnectionError> {
+        let players = self.players.read().await;
+        let selected = self.selected.read().await;
+        Ok(players
+            .values()
+            .cloned()
+            .map(|x| {
+                if Some(&x.id) == selected.as_ref().map(|s| &s.id) {
+                    PlayerAddr {
+                        selected: true,
+                        ..x
+                    }
+                } else {
+                    x
+                }
+            })
+            .collect())
+    }
+    pub async fn select_player(&self, id: Option<String>) -> Result<bool, TiampConnectionError> {
+        let new_player = if let Some(id) = id {
+            let players = self.players.read().await;
+            let Some(new_player) = players.get(&id).cloned() else {
+                return Ok(false);
+            };
+            Some(new_player)
+        } else {
+            None
+        };
+        let mut client = self.client.lock().await;
+        let mut selected = self.selected.write().await;
+        *client = None;
+        *selected = new_player;
+        Ok(true)
+    }
     pub async fn get_details(&self) -> Result<VideoDetails, TiampConnectionError> {
-        let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
+        let mut client_opt = self.client.lock().await;
+        let client = check_connection(&mut client_opt, &self.selected).await?;
         client
             .details(tonic::Request::new(Empty {}))
             .await
@@ -150,8 +192,8 @@ impl TiampClient {
             })
     }
     pub async fn get_status(&self) -> Result<PlayingStatus, TiampConnectionError> {
-        let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
+        let mut client_opt = self.client.lock().await;
+        let client = check_connection(&mut client_opt, &self.selected).await?;
         client
             .status(tonic::Request::new(Empty {}))
             .await
@@ -159,8 +201,8 @@ impl TiampClient {
             .map(|v| v.into_inner().into())
     }
     pub async fn set_play(&self) -> Result<(), TiampConnectionError> {
-        let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
+        let mut client_opt = self.client.lock().await;
+        let client = check_connection(&mut client_opt, &self.selected).await?;
         log::debug!("Send play to player");
         client
             .control_video(tonic::Request::new(PlayingControl {
@@ -171,8 +213,8 @@ impl TiampClient {
             .map(|_| ())
     }
     pub async fn set_pause(&self) -> Result<(), TiampConnectionError> {
-        let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
+        let mut client_opt = self.client.lock().await;
+        let client = check_connection(&mut client_opt, &self.selected).await?;
         log::debug!("Send pause to player");
         client
             .control_video(tonic::Request::new(PlayingControl {
@@ -183,8 +225,8 @@ impl TiampClient {
             .map(|_| ())
     }
     pub async fn seek_percent(&self, pos: f64) -> Result<(), TiampConnectionError> {
-        let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
+        let mut client_opt = self.client.lock().await;
+        let client = check_connection(&mut client_opt, &self.selected).await?;
         log::debug!("Send seek {pos}% to player");
         client
             .control_video(tonic::Request::new(PlayingControl {
@@ -198,8 +240,8 @@ impl TiampClient {
             .map(|_| ())
     }
     pub async fn connect_updates(&self) -> Result<(), TiampConnectionError> {
-        let mut client_opt = self.inner.lock().await;
-        let client = check_connection(&mut client_opt, &self.browse_rcv).await?;
+        let mut client_opt = self.client.lock().await;
+        let client = check_connection(&mut client_opt, &self.selected).await?;
         client
             .subscribe_updates(tonic::Request::new(Empty {}))
             .await
@@ -209,9 +251,19 @@ impl TiampClient {
 }
 
 pub mod discovery {
-    use mdns_sd::{ServiceDaemon, ServiceEvent};
+    use std::{collections::HashMap, sync::Arc};
 
-    pub fn start() -> (ServiceDaemon, mdns_sd::Receiver<ServiceEvent>) {
+    use mdns_sd::{ServiceDaemon, ServiceEvent};
+    use tauri::async_runtime::spawn;
+    use tokio::sync::RwLock;
+
+    use crate::app::communication::tiamc::PlayerAddr;
+
+    pub fn start() -> (
+        ServiceDaemon,
+        Arc<RwLock<HashMap<String, super::PlayerAddr>>>,
+        Arc<RwLock<Option<super::PlayerAddr>>>,
+    ) {
         // Create a daemon
         let mdns = ServiceDaemon::new().expect("Failed to create daemon");
 
@@ -219,6 +271,61 @@ pub mod discovery {
         let service_type = "_tiam-player._udp.local.";
         let receiver = mdns.browse(service_type).expect("Failed to browse");
 
-        (mdns, receiver)
+        let player_list = Arc::new(RwLock::new(HashMap::new()));
+        let selected = Arc::new(RwLock::new(None));
+
+        spawn({
+            let player_list = player_list.clone();
+            let selected = selected.clone();
+
+            async move {
+                loop {
+                    let event = match receiver.recv_async().await {
+                        Ok(e) => e,
+                        Err(_) /* Disconnected */ => break,
+                    };
+                    match event {
+                        ServiceEvent::ServiceResolved(serv) => {
+                            log::info!("Saw server: {serv:?}");
+                            let ips = serv.addresses.iter().map(|a| a.to_ip_addr()).collect();
+                            log::info!(
+                                "name: {}, port: {}, addrs: {:?}",
+                                serv.fullname,
+                                serv.port,
+                                ips
+                            );
+                            let mut list = player_list.write().await;
+                            let player = PlayerAddr {
+                                id: serv.fullname.to_owned(),
+                                name: serv.host.to_owned(),
+                                ips,
+                                port: serv.port,
+                                selected: false,
+                            };
+                            if list.is_empty() {
+                                *selected.write().await = Some(player.clone());
+                            }
+                            list.insert(serv.fullname.to_owned(), player);
+                        }
+
+                        ServiceEvent::ServiceRemoved(_ty, name) => {
+                            player_list.write().await.remove(&name);
+                            {
+                                let mut selected = selected.write().await;
+                                if let Some(s) = &*selected
+                                    && s.id == name
+                                {
+                                    *selected = None;
+                                }
+                            }
+                        }
+
+                        evt => log::info!("got other DNS event: {evt:?}"),
+                    }
+                }
+            }
+        });
+
+        (mdns, player_list, selected)
     }
 }
