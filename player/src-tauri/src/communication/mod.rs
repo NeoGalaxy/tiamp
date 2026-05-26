@@ -156,6 +156,8 @@ pub mod discovery {
         let receiver = mdns.monitor().expect("Failed to monitor daemon");
         std::thread::spawn(move || {
             while let Ok(event) = receiver.recv() {
+                println!("Event: {event:?}");
+
                 match event {
                     mdns_sd::DaemonEvent::Error(error) => {
                         eprintln!("Daemon error: {error}");
