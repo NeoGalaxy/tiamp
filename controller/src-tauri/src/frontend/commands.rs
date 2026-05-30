@@ -174,6 +174,14 @@ pub async fn set_pause(
 }
 #[tauri::command]
 #[specta::specta]
+pub async fn seek_relative(
+    tiamp_client: tauri::State<'_, TiampClient>,
+    time: f64,
+) -> Result<(), TiampConnectionError> {
+    Ok(tiamp_client.seek_relative(time).await?)
+}
+#[tauri::command]
+#[specta::specta]
 pub async fn seek_percent(
     tiamp_client: tauri::State<'_, TiampClient>,
     pos: f64,

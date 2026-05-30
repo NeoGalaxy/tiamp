@@ -3,11 +3,11 @@
         commands,
         type CommandError,
         type YtChan,
-    } from "../../../bindings";
+    } from "../../../../bindings";
     import VirtualList, {
         type SnapContent as VListSnapContent,
-    } from "../../../components/VirtualList.svelte";
-    import { R } from "../../../tools/resultTypes";
+    } from "../../../../components/VirtualList.svelte";
+    import { R } from "../../../../tools/resultTypes";
     import type { Snapshot } from "./$types";
 
     let nb_subs = $state(0);

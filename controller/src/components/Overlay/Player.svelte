@@ -17,13 +17,6 @@
                   title: string;
               };
     } = $props();
-    // let player_info = {
-    //     playing: true,
-    //     curr_time: 74,
-    //     tot_time: 148,
-    //     title: "Hello",
-    //     time_percent: 30,
-    // };
 
     function time_to_str(time: number | undefined): string | undefined {
         if (time === undefined) {
@@ -94,7 +87,7 @@
     };
 </script>
 
-<a class="player" class:show={player_info !== undefined} href="#top">
+<div class="player" class:show={player_info !== undefined}>
     <button class="play" onclick={send_change_playing}>
         {#if player_info?.playing}
             <Pause />
@@ -104,9 +97,9 @@
     </button>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div class="center-zone">
-        <p class="video-title">
+        <a class="video-title" href="/player">
             {player_info?.title ?? "???"}
-        </p>
+        </a>
         <div
             bind:this={progress_bar}
             class="progress"
@@ -130,7 +123,7 @@
         <div></div>
         <p>{time_to_str(player_info?.tot_time) ?? "???"}</p>
     </button>
-</a>
+</div>
 
 <style>
     .player {

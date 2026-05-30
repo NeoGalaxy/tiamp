@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { commands, type Video, type YtChan } from "../../../../bindings";
-    import VirtualList from "../../../../components/VirtualList.svelte";
-    import { R } from "../../../../tools/resultTypes";
+    import { commands, type Video, type YtChan } from "../../../../../bindings";
+    import VirtualList from "../../../../../components/VirtualList.svelte";
+    import { R } from "../../../../../tools/resultTypes";
     import type { PageProps } from "./$types";
 
     let { params }: PageProps = $props();

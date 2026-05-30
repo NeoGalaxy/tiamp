@@ -28,7 +28,7 @@ pub struct SubsAndChans {
     etag: Option<String>,
 }
 
-#[derive(Type, Serialize, Clone)]
+#[derive(Debug, Type, Serialize, Clone)]
 pub struct Video {
     id: String,
     thumbnail: Option<String>,
@@ -229,10 +229,6 @@ async fn fetch_subs_to(
 ) {
     let client = client.yt();
 
-    let Some(access_token) = login.access_token().await else {
-        log::error!("No access token found");
-        return;
-    };
     log::trace!("access token obtained");
 
     let end = start.saturating_add(size);
@@ -242,7 +238,7 @@ async fn fetch_subs_to(
     {
         let call_result = match client
             .list_subs::<SimpleSubRes>(
-                &access_token,
+                login,
                 sub_list.next_token.as_deref(),
                 GetSubsOrder::Relevance,
             )
@@ -297,7 +293,7 @@ async fn fetch_subs_to(
             let mut page = None;
             loop {
                 match client
-                    .get_subs_details(&access_token, section, page.as_deref())
+                    .get_subs_details(login, section, page.as_deref())
                     .await
                 {
                     Ok(details) => {
@@ -328,16 +324,11 @@ async fn load_details(
 ) {
     let client = client.yt();
 
-    let Some(access_token) = login.access_token().await else {
-        log::error!("No access token found");
-        return;
-    };
-
     for section in ids.chunks(20) {
         let mut page = None;
         loop {
             match client
-                .get_chans_details(&access_token, section, page.as_deref())
+                .get_chans_details(login, section, page.as_deref())
                 .await
             {
                 Ok(details) => {
@@ -368,10 +359,6 @@ async fn fetch_chan_vids_to(
 ) {
     let client = client.yt();
 
-    let Some(access_token) = login.access_token().await else {
-        log::error!("No access token found");
-        return;
-    };
     log::trace!("access token obtained");
 
     let user_vid_list = playlist_list
@@ -389,11 +376,7 @@ async fn fetch_chan_vids_to(
         && user_vid_list.nb_vids.unwrap_or(usize::MAX) > user_vid_list.vids.len()
     {
         let call_result = match client
-            .list_playlist(
-                &access_token,
-                &playlist_id,
-                user_vid_list.next_token.as_deref(),
-            )
+            .list_playlist(login, &playlist_id, user_vid_list.next_token.as_deref())
             .await
         {
             Ok(res) => res,
@@ -451,6 +434,54 @@ async fn fetch_chan_vids_to(
         // update the sub list
         user_vid_list.etag = Some(call_result.etag);
         user_vid_list.next_token = call_result.next_page_token;
+    }
+}
+
+async fn fetch_vid_details(
+    video_list: &mut HashMap<VideoId, Video>,
+    login: &LoginState,
+    client: &ReqClient,
+    video_id: &str,
+) {
+    let client = client.yt();
+    let mut page = None;
+
+    loop {
+        log::trace!("access token obtained");
+
+        let call_result = match client
+            .get_vid_details(login, &[video_id], page.as_deref())
+            .await
+        {
+            Ok(res) => res,
+            Err(err) => {
+                log::error!("Get vids error: {err:#?}");
+                return;
+            }
+        };
+        for vid in call_result.items {
+            let thumbnail = vid
+                .snippet
+                .thumbnails
+                .standard
+                .or(vid.snippet.thumbnails.high)
+                .or(vid.snippet.thumbnails.maxres)
+                .or(vid.snippet.thumbnails.medium)
+                .or(vid.snippet.thumbnails.default)
+                .map(|t| t.url);
+            let video = Video {
+                id: vid.id.clone(),
+                thumbnail: thumbnail,
+                title: vid.snippet.title,
+                description: vid.snippet.description,
+            };
+            log::info!("inserting {video:?}");
+            video_list.insert(VideoId(vid.id), video);
+        }
+        page = call_result.next_page_token;
+        if page.is_none() {
+            break;
+        }
     }
 }
 
@@ -555,7 +586,19 @@ impl ChannelsStore {
     }
 
     pub async fn get_vid_details(&self, vid_id: String) -> Option<Video> {
-        let videos = self.vids_details.lock().await;
+        let mut videos = self.vids_details.lock().await;
+        if !videos.contains_key(&vid_id) {
+            videos.insert(
+                VideoId(vid_id.clone()),
+                Video {
+                    id: vid_id.clone(),
+                    thumbnail: Some("#".into()),
+                    title: "???(Request error)".into(),
+                    description: "???(Request error)".into(),
+                },
+            );
+            fetch_vid_details(&mut *videos, &self.login, &self.client, &vid_id).await;
+        }
         return videos.get(&vid_id).cloned();
     }
 }

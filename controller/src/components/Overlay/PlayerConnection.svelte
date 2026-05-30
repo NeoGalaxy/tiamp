@@ -77,7 +77,7 @@
         overflow: hidden;
 
         top: 0;
-        right: -7.5rem;
+        right: -7.7rem;
         transition: right 0.4s;
 
         &.show.small {

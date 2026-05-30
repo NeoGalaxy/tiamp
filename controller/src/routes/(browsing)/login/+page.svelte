@@ -1,7 +1,7 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
-    import { commands } from "../../bindings";
-    import { authenticateUser } from "../../tools/googleAuth";
+    import { commands } from "../../../bindings";
+    import { authenticateUser } from "../../../tools/googleAuth";
 
     let output = "";
     let outputKind: "success" | "info" | "err" = "info";

@@ -7,15 +7,20 @@ use reqwest::{
 use serde::{Serialize, de::DeserializeOwned};
 use specta::Type;
 
-use crate::app::communication::yt::{
-    channels::GetChansRes,
-    playlist_items::GetPlaylistItemsRes,
-    subscriptions::{DetailedSubRes, GetSubsOrder, GetSubsRes, SubRes},
+use crate::app::{
+    communication::yt::{
+        channels::GetChansRes,
+        playlist_items::GetPlaylistItemsRes,
+        subscriptions::{DetailedSubRes, GetSubsOrder, GetSubsRes, SubRes},
+        video_details::GetVideoDetailsRes,
+    },
+    login::LoginState,
 };
 
 pub mod channels;
 pub mod playlist_items;
 pub mod subscriptions;
+pub mod video_details;
 
 #[derive(Type, Serialize, Debug)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -24,7 +29,7 @@ pub enum ApiReqError {
     ReceptionError { err: String },
     ParsingError { err: String },
     Other { code: u16, detail: String },
-    // Unauthenticated { msg: String },
+    NoToken,
 }
 
 impl ApiReqError {
@@ -44,17 +49,53 @@ pub struct YtClient<'a> {
 }
 
 impl YtClient<'_> {
+    async fn call_no_auth<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        url: &str,
+        login: &LoginState,
+        query: impl ToOwned<Owned = Vec<(&str, &str)>>,
+    ) -> Result<T, ApiReqError> {
+        let mut query = query.to_owned();
+        query.push(("key", login.api_key()));
+        let res = self
+            .inner
+            .request(method, url)
+            .header(ACCEPT, "application/json")
+            .query(&query)
+            .send()
+            .await
+            .map_err(|err| ApiReqError::SendError {
+                err: err.without_url().to_string(),
+            })?;
+        if !res.status().is_success() {
+            return Err(ApiReqError::from_res(res).await);
+        }
+        let bytes = res
+            .bytes()
+            .await
+            .map_err(|err| ApiReqError::ReceptionError {
+                err: err.without_url().to_string(),
+            })?;
+        Ok(serde_json::from_slice::<'_, T>(&bytes).map_err(|err| {
+            log::debug!("Error parsing {}", String::from_utf8_lossy(&bytes));
+            ApiReqError::ParsingError {
+                err: err.to_string(),
+            }
+        })?)
+    }
     async fn call<T: DeserializeOwned>(
         &self,
         method: Method,
         url: &str,
-        access_token: &str,
+        login: &LoginState,
         query: &[(&str, &str)],
     ) -> Result<T, ApiReqError> {
+        let token = login.access_token().await.ok_or(ApiReqError::NoToken)?;
         let res = self
             .inner
             .request(method, url)
-            .header(AUTHORIZATION, format!("Bearer {access_token}"))
+            .header(AUTHORIZATION, format!("Bearer {token}"))
             .header(ACCEPT, "application/json")
             .query(query)
             .send()
@@ -81,7 +122,7 @@ impl YtClient<'_> {
 
     pub async fn list_subs<S: SubRes + DeserializeOwned>(
         &self,
-        access_token: &str,
+        access_token: &LoginState,
         page_token: Option<&str>,
         order: GetSubsOrder,
     ) -> Result<GetSubsRes<S>, ApiReqError> {
@@ -105,7 +146,7 @@ impl YtClient<'_> {
 
     pub async fn get_subs_details(
         &self,
-        access_token: &str,
+        access_token: &LoginState,
         subs_ids: &[&str],
         page_token: Option<&str>,
     ) -> Result<GetSubsRes<DetailedSubRes>, ApiReqError> {
@@ -129,7 +170,7 @@ impl YtClient<'_> {
 
     pub async fn get_chans_details(
         &self,
-        access_token: &str,
+        access_token: &LoginState,
         channels_ids: &[&str],
         page_token: Option<&str>,
     ) -> Result<GetChansRes, ApiReqError> {
@@ -154,9 +195,29 @@ impl YtClient<'_> {
         .await
     }
 
+    pub async fn get_vid_details(
+        &self,
+        access_token: &LoginState,
+        videos_ids: &[&str],
+        page_token: Option<&str>,
+    ) -> Result<GetVideoDetailsRes, ApiReqError> {
+        let ids = videos_ids.join(",");
+        let mut query = vec![("part", "snippet"), ("id", &ids), ("maxResults", "50")];
+        if let Some(t) = page_token.as_ref() {
+            query.push(("pageToken", &t));
+        }
+        self.call_no_auth(
+            Method::GET,
+            "https://www.googleapis.com/youtube/v3/videos",
+            access_token,
+            query,
+        )
+        .await
+    }
+
     pub async fn list_playlist(
         &self,
-        access_token: &str,
+        access_token: &LoginState,
         playlist_id: &str,
         page_token: Option<&str>,
     ) -> Result<GetPlaylistItemsRes, ApiReqError> {

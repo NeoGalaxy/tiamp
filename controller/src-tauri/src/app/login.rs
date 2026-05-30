@@ -47,4 +47,8 @@ impl LoginState {
         let inner = inner.as_ref()?;
         inner.access_token.clone()
     }
+
+    pub fn api_key(&self) -> &'static str {
+        include_str!("../api.key")
+    }
 }

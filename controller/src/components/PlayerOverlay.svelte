@@ -4,8 +4,11 @@
     import { commands } from "../bindings";
     import PlayerConnection from "./Overlay/PlayerConnection.svelte";
     import ConnectionManager from "./Overlay/ConnectionManager.svelte";
+
+    let { hide_player = $bindable(false) } = $props();
+
     let show_connection_manager = $state(false);
-    let connected = $state(false);
+    let connected = $state(true);
     let player_info:
         | undefined
         | {
@@ -16,7 +19,7 @@
               title: string;
           } = $state();
 
-    setInterval(async () => {
+    let update = async () => {
         let connected_result = await commands.isPlayerConnected();
         if (connected_result.status == "error") {
             console.log("Connection error:", connected_result.error);
@@ -48,11 +51,15 @@
             return;
         }
         player_info.title = vid_details.data.title;
-    }, 500);
+    };
+    update();
+    setInterval(update, 500);
 </script>
 
 <div class="container">
-    <Player {player_info} />
+    {#if !hide_player}
+        <Player {player_info} />
+    {/if}
     <PlayerConnection {connected} bind:show_connection_manager />
     <div
         class="connection-manager"

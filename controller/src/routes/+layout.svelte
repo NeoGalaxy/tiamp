@@ -1,6 +1,4 @@
 <script lang="ts">
-  import PlayerOverlay from "../components/PlayerOverlay.svelte";
-
   let { children } = $props();
 
   const currTheme = "th-deep";
@@ -14,7 +12,6 @@
 
 <svelte:body bind:this={body} />
 {@render children?.()}
-<PlayerOverlay />
 
 <style>
   :root {

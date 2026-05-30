@@ -239,6 +239,25 @@ impl TiampClient {
             .map_err(|e| read_err(&mut client_opt, e))
             .map(|_| ())
     }
+    pub async fn seek_relative(&self, val: f64) -> Result<(), TiampConnectionError> {
+        let mut client_opt = self.client.lock().await;
+        let client = check_connection(&mut client_opt, &self.selected).await?;
+        log::debug!("Send seek relative {val} to player");
+        client
+            .control_video(tonic::Request::new(PlayingControl {
+                playing_control_kind: Some(PlayingControlKind::Timing(Timing {
+                    time: val.abs(),
+                    dir: if val > 0.0 {
+                        TimeDirection::TdForward as i32
+                    } else {
+                        TimeDirection::TdBackwards as i32
+                    },
+                })),
+            }))
+            .await
+            .map_err(|e| read_err(&mut client_opt, e))
+            .map(|_| ())
+    }
     pub async fn connect_updates(&self) -> Result<(), TiampConnectionError> {
         let mut client_opt = self.client.lock().await;
         let client = check_connection(&mut client_opt, &self.selected).await?;

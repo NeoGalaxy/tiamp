@@ -19,6 +19,7 @@ export const commands = {
 	getPlayingStatus: () => typedError<PlayingStatus, TiampConnectionError>(__TAURI_INVOKE("get_playing_status")),
 	setPlay: () => typedError<null, TiampConnectionError>(__TAURI_INVOKE("set_play")),
 	setPause: () => typedError<null, TiampConnectionError>(__TAURI_INVOKE("set_pause")),
+	seekRelative: (time: number | null) => typedError<null, TiampConnectionError>(__TAURI_INVOKE("seek_relative", { time })),
 	seekPercent: (pos: number | null) => typedError<null, TiampConnectionError>(__TAURI_INVOKE("seek_percent", { pos })),
 	connectUpdates: () => typedError<null, TiampConnectionError>(__TAURI_INVOKE("connect_updates")),
 	listPlayerConnections: () => typedError<PlayerAddr[], TiampConnectionError>(__TAURI_INVOKE("list_player_connections")),
